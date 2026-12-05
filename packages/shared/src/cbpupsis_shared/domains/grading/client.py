@@ -42,10 +42,12 @@ from cbpupsis_shared.domains.grading.service import (
     get_section_grades,
     list_admin_incomplete_completions,
     list_faculty_incompletes,
+    list_published_marks_for_enrollments,
     list_section_incompletes,
     read_grades,
     read_transcript,
     save_section_grade_draft,
+    sync_term_standings,
 )
 
 __all__ = [
@@ -74,6 +76,7 @@ __all__ = [
     "list_admin_incomplete_completions",
     "list_corrections",
     "list_faculty_incompletes",
+    "list_published_marks_for_enrollments",
     "list_section_incompletes",
     "read_correction",
     "read_grades",
@@ -81,6 +84,7 @@ __all__ = [
     "save_section_grade_draft",
     "section_roster_grades",
     "sections_have_marks",
+    "sync_term_standings",
 ]
 
 

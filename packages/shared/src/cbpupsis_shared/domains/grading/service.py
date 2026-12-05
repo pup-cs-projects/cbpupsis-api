@@ -2207,3 +2207,28 @@ async def expire_overdue_incompletes(
         converted=converted,
         skipped_duplicate_run=False,
     )
+
+
+async def list_published_marks_for_enrollments(
+    db: AsyncSession, enrollment_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """Return finalized marks keyed by enrollment_item_id."""
+    return await repository.list_published_marks_by_enrollment_ids(db, enrollment_ids)
+
+
+async def sync_term_standings(
+    db: AsyncSession,
+    *,
+    term_id: uuid.UUID,
+    standings_by_student: dict[uuid.UUID, str],
+    calculated_at: datetime,
+) -> None:
+    """Update existing StudentTermGPA standing strings for ``term_id`` if present."""
+    if not standings_by_student:
+        return
+    rows = await repository.list_student_term_gpas_for_term(db, term_id)
+    for row in rows:
+        standing = standings_by_student.get(row.student_id)
+        if standing is not None and row.academic_standing != standing:
+            row.academic_standing = standing
+            row.calculated_at = calculated_at

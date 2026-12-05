@@ -13,14 +13,14 @@ No code read or wrote these tables before this revision, so dropping the
 unused columns breaks no running release.
 
 Revision ID: h109_faculty_evaluations
-Revises: m103_corrections_profile
+Revises: g105_academic_standing
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "h109_faculty_evaluations"
-down_revision = "m103_corrections_profile"
+down_revision = "g105_academic_standing"
 branch_labels = None
 depends_on = None
 

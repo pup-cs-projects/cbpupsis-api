@@ -255,35 +255,3 @@ class StudentTermGPA(UUIDMixin, Base):
             name="uq_student_term_gpa_student_term",
         ),
     )
-
-
-class AcademicStandingAppeal(UUIDMixin, Base):
-    """Student appeal against disqualification or warning standing."""
-
-    __tablename__ = "academic_standing_appeals"
-
-    student_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE")
-    )
-    academic_term_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("academic_terms.id", ondelete="CASCADE")
-    )
-    current_standing: Mapped[str] = mapped_column(String(50))
-    appeal_reason: Mapped[str] = mapped_column(String(100))
-    details: Mapped[str] = mapped_column(Text)
-    supporting_doc_url: Mapped[str | None] = mapped_column(Text, default=None)
-    status: Mapped[str] = mapped_column(
-        String(30), default="SUBMITTED", server_default="SUBMITTED"
-    )
-    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), default=None
-    )
-    review_notes: Mapped[str | None] = mapped_column(Text, default=None)
-    resolved_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), default=None
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-    __table_args__ = (Index("idx_fk_standing_appeals_student_id", "student_id"),)
