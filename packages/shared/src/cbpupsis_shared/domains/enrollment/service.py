@@ -60,6 +60,7 @@ from cbpupsis_shared.domains.enrollment.exceptions import (
     EnrollmentPeriodClosedError,
     EnrollmentSectionFullError,
     EnrollmentStandingBlockedError,
+    EnrollmentTransferredOutError,
     OverloadCapExceededError,
     OverloadNotEligibleError,
     RequestAlreadyDecidedError,
@@ -97,6 +98,7 @@ from cbpupsis_shared.domains.enrollment.schemas import (
     TermEnrollmentRead,
 )
 from cbpupsis_shared.domains.grading import client as grading
+from cbpupsis_shared.domains.records_requests import client as records_requests
 from cbpupsis_shared.domains.sections import client as sections
 from cbpupsis_shared.domains.users import client as users
 from cbpupsis_shared.outbox import publish_transactional
@@ -597,6 +599,8 @@ async def submit_enrollment(
             profile = await users.get_student_profile(db, student_id)
             if profile is None:
                 raise ResourceNotFoundError
+            if await records_requests.has_issued_honorable_dismissal(db, student_id):
+                raise EnrollmentTransferredOutError
 
             course_rows = await curriculum.active_curriculum_courses(
                 db,

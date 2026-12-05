@@ -143,8 +143,8 @@ async def create_overload_request(
             "ENROLL_SCHEDULE_CONFLICT, ENROLL_PREREQUISITE_NOT_MET, "
             "ENROLL_THIRD_YEAR_GATE, ENROLL_PE_SEQUENCE, ENROLL_WAIVER_PENDING, "
             "ENROLL_ACADEMIC_DATA_UNAVAILABLE, ENROLL_DUPLICATE_COURSE, "
-            "ENROLL_ASSESSMENT_UNAVAILABLE and ENROLL_SECTION_FULL. "
-            "No enrollment or seat is written."
+            "ENROLL_TRANSFERRED_OUT, ENROLL_ASSESSMENT_UNAVAILABLE and "
+            "ENROLL_SECTION_FULL. No enrollment or seat is written."
         },
     },
 )

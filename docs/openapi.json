@@ -2270,7 +2270,7 @@
             "description": "The term or a selected section is not available to the signed-in student's curriculum."
           },
           "409": {
-            "description": "The first failed enrollment check. Codes, in order: ENROLL_PERIOD_CLOSED, ENROLL_FINANCIAL_HOLD, ENROLL_HOLD_ACTIVE, ENROLL_STANDING_BLOCKED, ENROLL_UNIT_CEILING_EXCEEDED, ENROLL_OVERLOAD_CAP_EXCEEDED, ENROLL_SUMMER_SUBJECT_LIMIT, ENROLL_SCHEDULE_CONFLICT, ENROLL_PREREQUISITE_NOT_MET, ENROLL_THIRD_YEAR_GATE, ENROLL_PE_SEQUENCE, ENROLL_WAIVER_PENDING, ENROLL_ACADEMIC_DATA_UNAVAILABLE, ENROLL_DUPLICATE_COURSE, ENROLL_ASSESSMENT_UNAVAILABLE and ENROLL_SECTION_FULL. No enrollment or seat is written."
+            "description": "The first failed enrollment check. Codes, in order: ENROLL_PERIOD_CLOSED, ENROLL_FINANCIAL_HOLD, ENROLL_HOLD_ACTIVE, ENROLL_STANDING_BLOCKED, ENROLL_UNIT_CEILING_EXCEEDED, ENROLL_OVERLOAD_CAP_EXCEEDED, ENROLL_SUMMER_SUBJECT_LIMIT, ENROLL_SCHEDULE_CONFLICT, ENROLL_PREREQUISITE_NOT_MET, ENROLL_THIRD_YEAR_GATE, ENROLL_PE_SEQUENCE, ENROLL_WAIVER_PENDING, ENROLL_ACADEMIC_DATA_UNAVAILABLE, ENROLL_DUPLICATE_COURSE, ENROLL_TRANSFERRED_OUT, ENROLL_ASSESSMENT_UNAVAILABLE and ENROLL_SECTION_FULL. No enrollment or seat is written."
           },
           "422": {
             "description": "Validation Error",
@@ -3199,6 +3199,264 @@
           },
           "401": {
             "description": "WEBHOOK_SIGNATURE_INVALID"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/records-requests": {
+      "get": {
+        "tags": [
+          "student-records-requests"
+        ],
+        "summary": "List Student Records Requests",
+        "description": "List records requests filed by the authenticated student.",
+        "operationId": "list_student_records_requests",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordsRequestRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Student Records Requests"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live authenticated student session is required."
+          },
+          "403": {
+            "description": "CreateRecordsRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside caller ownership."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "student-records-requests"
+        ],
+        "summary": "Create Student Records Request",
+        "description": "File a transcript or honorable dismissal request (AC-FORM-005.1).",
+        "operationId": "create_student_records_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordsRequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live authenticated student session is required."
+          },
+          "403": {
+            "description": "CreateRecordsRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside caller ownership."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/student/records-requests/{requestId}": {
+      "get": {
+        "tags": [
+          "student-records-requests"
+        ],
+        "summary": "Get Student Records Request",
+        "description": "Read one records request owned by the authenticated student.",
+        "operationId": "get_student_records_request",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Requestid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live authenticated student session is required."
+          },
+          "403": {
+            "description": "CreateRecordsRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside caller ownership."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/records-requests/{requestId}/document": {
+      "get": {
+        "tags": [
+          "student-records-requests"
+        ],
+        "summary": "Download Student Records Document",
+        "description": "Download the issued transcript or honorable dismissal PDF (owner only).",
+        "operationId": "download_student_records_document",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Requestid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Issued official PDF document.",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "401": {
+            "description": "A live authenticated student session is required."
+          },
+          "403": {
+            "description": "CreateRecordsRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside caller ownership."
+          },
+          "409": {
+            "description": "RECORDS_DOCUMENT_NOT_ISSUED if not yet issued."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/records/verify/{code}": {
+      "get": {
+        "tags": [
+          "public-records"
+        ],
+        "summary": "Verify Public Record",
+        "description": "Verify an issued transcript or honorable dismissal without authentication.",
+        "operationId": "verify_public_record",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsVerificationRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown or invalid verification code."
+          },
+          "429": {
+            "description": "rate_limited: too many verification checks per IP."
           },
           "422": {
             "description": "Validation Error",
@@ -8608,6 +8866,107 @@
         }
       }
     },
+    "/api/v1/admin/records-requests": {
+      "get": {
+        "tags": [
+          "admin-records-requests"
+        ],
+        "summary": "List Admin Records Requests",
+        "description": "List records requests filtered by the caller's Admin data scope.",
+        "operationId": "list_admin_records_requests",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminRecordsRequestRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Admin Records Requests"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An MFA-completed Admin session is required."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE when lacking ReadRecordsRequest."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/records-requests/{requestId}": {
+      "patch": {
+        "tags": [
+          "admin-records-requests"
+        ],
+        "summary": "Decide Admin Records Request",
+        "description": "Issue (after zero open holds) or reject a records request (Registrar only).",
+        "operationId": "decide_admin_records_request",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Requestid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordsRequestDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecordsRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An MFA-completed Admin session is required."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE when lacking IssueRecords."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside scope."
+          },
+          "409": {
+            "description": "RECORDS_CLEARANCE_INCOMPLETE (with details.holds[]) or REQUEST_ALREADY_DECIDED."
+          },
+          "422": {
+            "description": "DECISION_REMARKS_REQUIRED when rejecting without remarks."
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -9686,6 +10045,146 @@
         ],
         "title": "AdminPosition",
         "description": "The data-reach position carried by the single Admin role."
+      },
+      "AdminRecordsRequestRead": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requestid"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TRANSCRIPT",
+              "HONORABLE_DISMISSAL"
+            ],
+            "title": "Type"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING_CLEARANCE",
+              "ISSUED",
+              "REJECTED"
+            ],
+            "title": "State"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "verificationCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verificationcode"
+          },
+          "issuedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuedat"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "studentNumber": {
+            "type": "string",
+            "title": "Studentnumber"
+          },
+          "studentName": {
+            "type": "string",
+            "title": "Studentname"
+          },
+          "programCode": {
+            "type": "string",
+            "title": "Programcode"
+          },
+          "department": {
+            "type": "string",
+            "title": "Department"
+          },
+          "college": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "College"
+          },
+          "decidedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedby"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "studentId",
+          "type",
+          "purpose",
+          "state",
+          "createdAt",
+          "studentNumber",
+          "studentName",
+          "programCode",
+          "department"
+        ],
+        "title": "AdminRecordsRequestRead",
+        "description": "Admin-facing records request representation enriched with student scope fields."
       },
       "AdminSectionCreate": {
         "properties": {
@@ -16008,6 +16507,189 @@
           "full_name"
         ],
         "title": "RecordIdentity"
+      },
+      "RecordsRequestCreate": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "TRANSCRIPT",
+              "HONORABLE_DISMISSAL"
+            ],
+            "title": "Type"
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Purpose"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "purpose"
+        ],
+        "title": "RecordsRequestCreate",
+        "description": "Payload to file a student transcript or honorable dismissal request."
+      },
+      "RecordsRequestDecision": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "ISSUE",
+              "REJECT"
+            ],
+            "title": "Decision"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "RecordsRequestDecision",
+        "description": "Registrar decision payload for issuing or rejecting a records request."
+      },
+      "RecordsRequestRead": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requestid"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TRANSCRIPT",
+              "HONORABLE_DISMISSAL"
+            ],
+            "title": "Type"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING_CLEARANCE",
+              "ISSUED",
+              "REJECTED"
+            ],
+            "title": "State"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "verificationCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verificationcode"
+          },
+          "issuedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuedat"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "studentId",
+          "type",
+          "purpose",
+          "state",
+          "createdAt"
+        ],
+        "title": "RecordsRequestRead",
+        "description": "Student-facing records request representation."
+      },
+      "RecordsVerificationRead": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "TRANSCRIPT",
+              "HONORABLE_DISMISSAL"
+            ],
+            "title": "Type"
+          },
+          "studentName": {
+            "type": "string",
+            "title": "Studentname"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issuedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "studentName",
+          "issuedAt"
+        ],
+        "title": "RecordsVerificationRead",
+        "description": "Public verification response: only document type, student name, and issue date."
       },
       "RefreshRequest": {
         "properties": {

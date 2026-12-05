@@ -15,7 +15,10 @@ from fastapi import FastAPI
 from cbpupsis_api_admin.domains.add_drop_requests.router import (
     router as add_drop_requests_router,
 )
-from cbpupsis_api_admin.domains.admin_auth.dependencies import require_waiver_reviewer
+from cbpupsis_api_admin.domains.admin_auth.dependencies import (
+    require_admin_permission,
+    require_waiver_reviewer,
+)
 from cbpupsis_api_admin.domains.admin_auth.router import (
     protected_router as admin_router,
 )
@@ -51,6 +54,13 @@ from cbpupsis_shared.domains.enrollment.constants import (
     READ_WAIVER_REQUEST,
 )
 from cbpupsis_shared.domains.enrollment.router import build_admin_router
+from cbpupsis_shared.domains.records_requests.constants import (
+    ISSUE_RECORDS,
+    READ_RECORDS_REQUEST,
+)
+from cbpupsis_shared.domains.records_requests.router import (
+    build_admin_router as build_records_requests_admin_router,
+)
 from cbpupsis_shared.routes import (
     AUDIT,
     COMMON_MOUNTS,
@@ -109,6 +119,14 @@ MOUNTS: tuple[RouterMount, ...] = (
     ADMIN_CATALOG,
     RouterMount(
         grade_corrections_router, "/admin/grade-corrections", "grade-corrections"
+    ),
+    RouterMount(
+        build_records_requests_admin_router(
+            require_admin_permission(READ_RECORDS_REQUEST),
+            require_admin_permission(ISSUE_RECORDS),
+        ),
+        "/admin/records-requests",
+        "admin-records-requests",
     ),
 )
 

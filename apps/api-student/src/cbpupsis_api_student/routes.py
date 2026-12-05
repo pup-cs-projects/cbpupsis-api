@@ -38,6 +38,12 @@ from cbpupsis_api_student.domains.student_profile.router import (
     router as student_profile_router,
 )
 from cbpupsis_shared.application import RouterMount
+from cbpupsis_shared.domains.records_requests.router import (
+    public_router as records_public_router,
+)
+from cbpupsis_shared.domains.records_requests.router import (
+    student_router as records_student_router,
+)
 from cbpupsis_shared.routes import COMMON_MOUNTS
 
 STUDENT_AUTH = RouterMount(student_auth_router, "/auth/student", "student-auth")
@@ -58,6 +64,12 @@ PAYMENTS = RouterMount(payments_router, "/student/payments", "student-payments")
 PAYMENT_WEBHOOKS = RouterMount(
     payments_public_router, "/public/payments", "payment-webhooks"
 )
+RECORDS_REQUESTS = RouterMount(
+    records_student_router, "/student/records-requests", "student-records-requests"
+)
+PUBLIC_RECORDS_VERIFY = RouterMount(
+    records_public_router, "/public/records", "public-records"
+)
 
 MOUNTS: tuple[RouterMount, ...] = (
     *COMMON_MOUNTS,
@@ -72,6 +84,8 @@ MOUNTS: tuple[RouterMount, ...] = (
     GOOGLE_CALENDAR,
     PAYMENTS,
     PAYMENT_WEBHOOKS,
+    RECORDS_REQUESTS,
+    PUBLIC_RECORDS_VERIFY,
     RouterMount(cor_router, "", "student-certificate"),
     RouterMount(cor_public_router, "", "public-certificate"),
 )

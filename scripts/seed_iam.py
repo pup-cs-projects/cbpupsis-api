@@ -117,6 +117,18 @@ PERMISSIONS: list[tuple[str, str]] = [
     ),
     ("ReadProfile", "Read your own profile"),
     ("UpdateProfile", "Update editable fields on your own profile"),
+    (
+        "CreateRecordsRequest",
+        "File and read your own transcript or honorable dismissal requests",
+    ),
+    (
+        "ReadRecordsRequest",
+        "Read records requests within your administrative scope",
+    ),
+    (
+        "IssueRecords",
+        "Issue or reject student transcript and honorable dismissal requests",
+    ),
 ]
 
 #: Policies as reusable bundles of the permissions above. name -> [actions]
@@ -163,6 +175,9 @@ POLICIES: dict[str, list[str]] = {
     "IncompleteCompletionAdmin": ["ApproveIncompleteCompletion"],
     "FeeStructureAdmin": ["ManageFeeStructure"],
     "ProfileAuthor": ["ReadProfile", "UpdateProfile"],
+    "RecordsRequestAuthor": ["CreateRecordsRequest"],
+    "RecordsRequestReader": ["ReadRecordsRequest"],
+    "RecordsRequestAdmin": ["ReadRecordsRequest", "IssueRecords"],
 }
 
 #: Policies reserved for the separate Superadmin role. They are seeded now
@@ -190,9 +205,9 @@ GROUPS: dict[str, list[str]] = {
     ],
     # Split admin position groups with their distinct policies (BR-AUTH-005):
     ADVISOR_GROUP: ["AdvisingRecordReader"],
-    CHAIR_GROUP: ["CourseSectionModerator"],
-    DEAN_GROUP: ["CurriculumModerator"],
-    REGISTRAR_GROUP: ["GradeModerator"],
+    CHAIR_GROUP: ["CourseSectionModerator", "RecordsRequestReader"],
+    DEAN_GROUP: ["CurriculumModerator", "RecordsRequestReader"],
+    REGISTRAR_GROUP: ["GradeModerator", "RecordsRequestAdmin"],
     FINANCE_GROUP: ["BillingAdmin"],
     # Admin is one authenticated role whose position controls data scope. Its
     # product permissions (Home, Calendar, Courses, Enrollment) will be attached
@@ -219,6 +234,7 @@ GROUPS: dict[str, list[str]] = {
         "EnrollmentAuthor",
         "OverloadRequestAuthor",
         "AddDropRequestAuthor",
+        "RecordsRequestAuthor",
     ],
     SUPERADMIN_GROUP: list(POLICIES),
 }

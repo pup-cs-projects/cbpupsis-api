@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 #: from the migrations folder, because the student and faculty images do not
 #: ship it. ``tests/core/test_runtime_head.py`` fails when a new revision lands
 #: without updating this.
-EXPECTED_HEAD = "m103_corrections_profile"
+EXPECTED_HEAD = "f180_records_requests"
 
 
 async def inspect_runtime(

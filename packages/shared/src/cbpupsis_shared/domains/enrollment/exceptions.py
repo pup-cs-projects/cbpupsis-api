@@ -141,6 +141,16 @@ class EnrollmentStandingBlockedError(ConflictError):
         super().__init__(f"Academic standing {standing} blocks enrollment.")
 
 
+class EnrollmentTransferredOutError(ConflictError):
+    code = "ENROLL_TRANSFERRED_OUT"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Enrollment is blocked because a Certificate of Honorable Dismissal "
+            "has been issued."
+        )
+
+
 class EnrollmentSectionFullError(ConflictError):
     code = "ENROLL_SECTION_FULL"
 
