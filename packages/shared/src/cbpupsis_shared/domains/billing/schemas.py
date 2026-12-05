@@ -243,6 +243,7 @@ class PaymentDetailRead(BaseModel):
     currency: str = "PHP"
     gatewayReference: str | None = None
     receiptNumber: str | None = None
+    failureReason: str | None = None
     paidAt: datetime | None = None
     createdAt: datetime
 

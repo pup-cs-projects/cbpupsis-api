@@ -517,6 +517,7 @@ async def read_payment(
         amount=f"{payment.amount:.2f}",
         gatewayReference=payment.gateway_reference,
         receiptNumber=payment.receipt_number,
+        failureReason=payment.failure_reason,
         paidAt=payment.paid_at,
         createdAt=payment.created_at,
     )
