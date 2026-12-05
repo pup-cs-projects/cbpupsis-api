@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from cbpupsis_shared.domains.academic_standing import client as academic_standing
 from cbpupsis_shared.domains.academics import client as academics
 from cbpupsis_shared.domains.academics.schemas import AcademicTermRead
 from cbpupsis_shared.domains.auth.exceptions import ResourceNotFoundError
@@ -160,7 +161,7 @@ async def get_eligibility(
     current_enrollment = await enrollment.get_current_enrollment(
         db, student_id, term.id
     )
-    standing = await grading.get_student_scholastic_standing(db, student_id)
+    standing = await academic_standing.get_student_scholastic_standing(db, student_id)
     transcript = await grading.read_transcript(
         db, student_id=student_id, complete=True, limit=100
     )

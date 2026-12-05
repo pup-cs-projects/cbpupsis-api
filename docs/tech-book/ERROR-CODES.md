@@ -10,8 +10,19 @@ Add the row in the same commit as the code that raises it.
 
 | | |
 |---|---|
-| **Last updated** | 2026-11-18 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, and `enrollment` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Last updated** | 2026-12-05 |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, and `evaluations` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+
+## Faculty evaluation (US-FORM-001)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 403 | `EVALUATION_PERIOD_CLOSED` | Submitting an evaluation while no active period in `faculty_evaluation_periods` is open for the section's term. `opensAt` and `closesAt` name the period that applies (the next one, else the last one), or are null when the term has none. Nothing is stored. |
+| 409 | `EVALUATION_ALREADY_SUBMITTED` | The student already evaluated this section. Nothing is stored. |
+| 404 | `RESOURCE_NOT_FOUND` | Existing shared code: the student is not enrolled in the section, the faculty member does not teach it, or it is outside a Chair's department or a Dean's college. |
+
+Registrar and Finance hold no `ReadAllFacultyEvaluation`, so the admin results endpoint
+answers them 403 `AUTH_INSUFFICIENT_ROLE`. Session and MFA contracts also apply.
 
 ## Correction of Entry (US-FAC-002)
 
@@ -113,6 +124,17 @@ the standard 403 missing-permission response.
 | 409 | `REQUEST_ALREADY_DECIDED` | An Incomplete completion request has already been endorsed or rejected. |
 | 422 | `DECISION_REMARKS_REQUIRED` | A College Dean rejected an Incomplete completion without non-blank remarks. |
 | 404 | `RESOURCE_NOT_FOUND` | The section or Incomplete record does not exist or is outside the signed-in faculty member's sections or the College Dean's own college (byte-identical apart from `request_id`). |
+
+## Academic standing and appeals (US-ACAD-001)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 409 | `ACAD_APPEAL_NOT_ALLOWED` | Only a restricting standing (Warning Level 2, Probation, College Dropping, University Dismissal) can be appealed; Good Standing and Warning Level 1 cannot. |
+| 409 | `ACAD_APPEAL_ALREADY_OPEN` | A student already has an open (`PENDING_REVIEW`) standing appeal for the same term. |
+| 409 | `REQUEST_ALREADY_DECIDED` | The standing appeal has already been granted or denied. |
+| 422 | `DECISION_REMARKS_REQUIRED` | Deciding a standing appeal requires non-blank remarks. |
+| 404 | `RESOURCE_NOT_FOUND` | The standing record or appeal does not exist, belongs to another student, or is outside the Admin caller's department or college scope. |
+| 403 | — | Session lacks the required permission (`ReadAcademicStanding`, `CreateStandingAppeal`, `ReadStandingAppeal`, or `DecideStandingAppeal`), or a Chairperson or Registrar attempted `PATCH /api/v1/admin/standing-appeals/{appealId}`. |
 
 ## Student account and payments (US-FIN-001)
 
@@ -284,6 +306,10 @@ and counts toward the lockout without issuing a session.
 | 409 | | Restore request is not pending | Approval of a restore that is not pending. | `superadmin_ops/exceptions.py` |
 | 403 | `DUAL_AUTH_SAME_ACTOR` | A different Superadmin must approve the restore | A restore requester tried to approve their own request. | `superadmin_ops/exceptions.py` |
 | 422 | `OVERRIDE_JUSTIFICATION_REQUIRED` | Override justification is required | Override reason missing, empty, or whitespace-only. | `superadmin_ops/exceptions.py` |
+| 404 | | No restore was requested for this backup | `GET /superadmin/backups/{backup_id}/restore-requests` for a backup with no restore request. | `superadmin_ops/exceptions.py` |
+| 409 | `BACKUP_CHECKSUM_MISMATCH` | The backup's SHA-256 does not match; the restore was stopped before anything was written | `POST .../restore-requests/approve`: the stored file's SHA-256 differs from the one recorded when it was taken. The request becomes `failed`, the audit trail gets the finished-restore row with `checksum_result: mismatch`, and nothing is written to the restore database (US-ADM-001, AC-ADM-001.4). | `superadmin_ops/exceptions.py` |
+| 422 | `RESTORE_TARGET_FORBIDDEN` | RESTORE_DATABASE_URL must name an isolated database, never production | `POST .../restore-requests/approve` when `RESTORE_DATABASE_URL` is unset or names the same host and database as `DATABASE_URL` or `DIRECT_DATABASE_URL` (a Neon `-pooler` host counts as its direct host). Nothing runs and the request stays `pending` (US-ADM-001, AC-ADM-001.5). | `superadmin_ops/exceptions.py` |
+| 503 | `BACKUP_STORAGE_NOT_CONFIGURED` | BACKUP_BUCKET is not set; there is no backup storage | `POST .../restore-requests/approve` on an environment without `BACKUP_BUCKET`, after the same-actor and target checks pass. | `superadmin_ops/exceptions.py` |
 
 ### users
 
@@ -337,8 +363,8 @@ and counts toward the lockout without issuing a session.
 |---|---|---|---|---|
 | 403 | `PROFILE_FIELD_LOCKED` | One or more fields cannot be changed here. | `PATCH /student/profile` included one or more locked master fields (`firstName`, `lastName`, `middleName`, `birthdate`, `gender`, `civilStatus`, `studentId`, `program`, `catalogYear`, `yearLevel`, `enrollmentStatus`). Nothing is written. Extra field `details` (`lockedFields`, `petitionRoute`). | `student_profile/exceptions.py` |
 | 422 | `VALIDATION_ERROR` | Validation failed for ... | `PATCH /student/profile` or an emergency-contact write supplied an invalid email address or a phone number outside the Philippine mobile format (`+639XXXXXXXXX` or `09XXXXXXXXX`). Nothing is written. Extra fields `fields`, `errors`, `details`. | `student_profile/exceptions.py` |
-| 413 | `FILE_TOO_LARGE` | File exceeds the 5 MB limit. Upload a JPEG or PNG image up to 5 MB. | `POST /student/profile/avatar` received a file larger than 5 megabytes. | `student_profile/exceptions.py` |
-| 415 | `UNSUPPORTED_MEDIA_TYPE` | Unsupported file format. Accepted formats are JPEG and PNG up to 5 MB. | `POST /student/profile/avatar` received content whose magic bytes or structure are not JPEG or PNG, or whose content failed the upload security scan. | `student_profile/exceptions.py` |
+| 413 | `FILE_TOO_LARGE` | File exceeds the 2 MB limit. Upload a JPEG or PNG image up to 2 MB. | `POST /student/profile/avatar` received a file larger than 2 MB (2,097,152 bytes). Nothing is saved. Extra fields `acceptedFormats`, `maxBytes`, and the same pair in `details`. | `student_profile/exceptions.py` |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | Unsupported file format. Accepted formats are JPEG and PNG up to 2 MB. | `POST /student/profile/avatar` received content whose magic bytes are not JPEG or PNG (the file name and declared type are ignored), content with a JPEG or PNG signature that does not decode, a picture over 24 million pixels, or content that failed the upload security scan. Nothing is saved. Extra fields `acceptedFormats`, `maxBytes`, and the same pair in `details`. | `student_profile/exceptions.py` |
 | 404 | `RESOURCE_NOT_FOUND` | Resource not found. | A profile or emergency contact requested by id does not exist or belongs to another student. | `auth/exceptions.py` (raised by `student_profile/service.py`) |
 
 ### audit

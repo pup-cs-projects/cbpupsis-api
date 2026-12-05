@@ -728,3 +728,55 @@ async def list_overdue_inc_grades_for_update(
             .execution_options(populate_existing=True)
         )
     )
+
+
+async def list_published_marks_by_enrollment_ids(
+    db: AsyncSession, ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """Read finalized final_grade values keyed by enrollment_item_id in chunks.
+
+    SQL::
+
+        SELECT enrollment_item_id, final_grade FROM student_grades
+        WHERE enrollment_item_id IN (:ids)
+          AND NOT is_draft
+          AND is_locked
+          AND final_grade IS NOT NULL
+          AND submitted_at IS NOT NULL;
+    """
+    id_list = list(ids)
+    if not id_list:
+        return {}
+    marks: dict[uuid.UUID, str] = {}
+    chunk_size = 500
+    for start in range(0, len(id_list), chunk_size):
+        chunk = id_list[start : start + chunk_size]
+        rows = await db.execute(
+            select(StudentGrade.enrollment_item_id, StudentGrade.final_grade).where(
+                StudentGrade.enrollment_item_id.in_(chunk),
+                StudentGrade.is_draft.is_(False),
+                StudentGrade.is_locked.is_(True),
+                StudentGrade.final_grade.is_not(None),
+                StudentGrade.submitted_at.is_not(None),
+            )
+        )
+        for enrollment_item_id, final_grade in rows:
+            if final_grade is not None:
+                marks[enrollment_item_id] = final_grade
+    return marks
+
+
+async def list_student_term_gpas_for_term(
+    db: AsyncSession, term_id: uuid.UUID
+) -> list[StudentTermGPA]:
+    """Return existing StudentTermGPA rows for one academic term.
+
+    SQL::
+
+        SELECT * FROM student_term_gpa WHERE academic_term_id = :term_id;
+    """
+    return list(
+        await db.scalars(
+            select(StudentTermGPA).where(StudentTermGPA.academic_term_id == term_id)
+        )
+    )

@@ -86,10 +86,18 @@ MESSAGES_BY_EVENT: dict[str, tuple[str, str]] = {
         "Incomplete completion reviewed",
         "A College Dean has reviewed an Incomplete completion request.",
     ),
+    "superadmin.backup_failed": (
+        "Scheduled database backup failed",
+        "The scheduled database backup failed. Check the backup worker logs.",
+    ),
     "grading.inc_expired": (
         "Incomplete grade expired",
-        "An Incomplete grade whose 365-day completion window elapsed has expired "
-        "to 5.00.",
+        "An Incomplete grade passed its 365-day completion window. "
+        "Sign in to the portal to see your record.",
+    ),
+    "academic_standing.appeal_decided": (
+        "Academic standing appeal reviewed",
+        "A College Dean has decided your academic standing appeal.",
     ),
 }
 
@@ -119,25 +127,44 @@ def render(event: Event) -> RenderedNotification:
     elif event.name == "grading.inc_completion_decided":
         state = str(event.payload.get("state", "DECIDED")).upper()
         course_code = event.payload.get("course_code") or "your course"
-        proposed_mark = event.payload.get("proposed_mark")
         remarks = event.payload.get("remarks")
         if state == "ENDORSED":
+            # No mark in the body: email goes through Resend, and grades stay in
+            # the portal (BR-AUTH-007, RA 10173).
             title = f"Incomplete completion endorsed for {course_code}"
-            body = f"The Incomplete completion for {course_code} was endorsed" + (
-                f" with final grade {proposed_mark}." if proposed_mark else "."
+            body = (
+                f"The Incomplete completion for {course_code} was endorsed. "
+                "Sign in to the portal to see your grade."
             )
         else:
             title = f"Incomplete completion rejected for {course_code}"
             body = f"The Incomplete completion for {course_code} was rejected."
         if remarks:
             body += f" Remarks: {remarks}"
+    elif event.name == "superadmin.backup_failed":
+        reason = event.payload.get("reason") or "unknown reason"
+        failed_at = event.payload.get("failed_at") or "an unknown time"
+        run_key = event.payload.get("run_key") or "the daily backup"
+        body = (
+            f"The scheduled database backup ({run_key}) failed at {failed_at}. "
+            f"Reason: {reason}. No backup was stored for this run; check the "
+            "backup worker logs and run it again."
+        )
     elif event.name == "grading.inc_expired":
         course_code = event.payload.get("course_code") or "a course"
         title = f"Incomplete grade expired for {course_code}"
         body = (
             f"The Incomplete mark for {course_code} was not completed before its "
-            "deadline and has been converted to 5.00."
+            "deadline. Sign in to the portal to see your grade."
         )
+    elif event.name == "academic_standing.appeal_decided":
+        state = str(event.payload.get("state", "DECIDED")).upper()
+        remarks = event.payload.get("remarks")
+        verb = "granted" if state == "GRANTED" else "denied"
+        title = f"Academic standing appeal {verb}"
+        body = f"Your academic standing appeal has been {verb}."
+        if remarks:
+            body += f" Remarks: {remarks}"
     return RenderedNotification(
         notification_type=event.name,
         title=title,

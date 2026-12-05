@@ -62,6 +62,15 @@ async def record_sections(db: AsyncSession, ids: Collection[uuid.UUID]):
     ]
 
 
+async def list_term_sections(
+    db: AsyncSession, term_id: uuid.UUID
+) -> list[RecordSection]:
+    return [
+        RecordSection.model_validate(row)
+        for row in await repository.list_term_sections(db, term_id)
+    ]
+
+
 async def schedule_sections(
     db: AsyncSession, ids: list[uuid.UUID]
 ) -> list[ScheduleSection]:

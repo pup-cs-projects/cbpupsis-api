@@ -287,6 +287,27 @@ async def is_user_in_group_named(
     return result is not None
 
 
+async def list_group_member_ids(db: AsyncSession, group_name: str) -> list[uuid.UUID]:
+    """Return the ids of every member of the group named ``group_name``.
+
+    SQL::
+
+        SELECT user_groups.user_id
+        FROM user_groups
+        JOIN groups ON groups.id = user_groups.group_id
+        WHERE groups.name = :name_1
+        ORDER BY user_groups.user_id
+    """
+    return list(
+        await db.scalars(
+            select(UserGroup.user_id)
+            .join(Group, Group.id == UserGroup.group_id)
+            .where(Group.name == group_name)
+            .order_by(UserGroup.user_id)
+        )
+    )
+
+
 async def is_user_in_any_group_named(
     db: AsyncSession, user_id: uuid.UUID, group_names: Iterable[str]
 ) -> bool:
