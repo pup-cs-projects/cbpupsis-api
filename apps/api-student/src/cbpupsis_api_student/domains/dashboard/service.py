@@ -43,6 +43,9 @@ from cbpupsis_api_student.domains.dashboard.schemas import (
     StudentDashboardResponse,
     StudentIdentityRead,
 )
+from cbpupsis_shared.domains.academic_standing import (
+    client as academic_standing_client,
+)
 from cbpupsis_shared.domains.academics import client as academics_client
 from cbpupsis_shared.domains.academics.schemas import (
     AcademicEventRead,
@@ -59,7 +62,6 @@ from cbpupsis_shared.domains.billing.schemas import HoldRead
 from cbpupsis_shared.domains.curriculum import client as curriculum_client
 from cbpupsis_shared.domains.enrollment import client as enrollment_client
 from cbpupsis_shared.domains.enrollment.schemas import EnrollmentSummaryRead
-from cbpupsis_shared.domains.grading import client as grading_client
 from cbpupsis_shared.domains.grading.schemas import ScholasticStandingRead
 from cbpupsis_shared.domains.users import client as users_client
 from cbpupsis_shared.domains.users.schemas import StudentProfileRead
@@ -198,7 +200,9 @@ async def _resolve_standing(
     user_id: uuid.UUID,
 ) -> ScholasticStandingRead:
     try:
-        return await grading_client.get_student_scholastic_standing(db, user_id)
+        return await academic_standing_client.get_student_scholastic_standing(
+            db, user_id
+        )
     except Exception:
         logger.warning(
             "Failed to load scholastic standing for dashboard", exc_info=True
