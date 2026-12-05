@@ -11,7 +11,18 @@ Add the row in the same commit as the code that raises it.
 | | |
 |---|---|
 | **Last updated** | 2026-11-18 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, and `enrollment` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, and `evaluations` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+
+## Faculty evaluation (US-FORM-001)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 403 | `EVALUATION_PERIOD_CLOSED` | Submitting an evaluation while no active period in `faculty_evaluation_periods` is open for the section's term. `opensAt` and `closesAt` name the period that applies (the next one, else the last one), or are null when the term has none. Nothing is stored. |
+| 409 | `EVALUATION_ALREADY_SUBMITTED` | The student already evaluated this section. Nothing is stored. |
+| 404 | `RESOURCE_NOT_FOUND` | Existing shared code: the student is not enrolled in the section, the faculty member does not teach it, or it is outside a Chair's department or a Dean's college. |
+
+Registrar and Finance hold no `ReadAllFacultyEvaluation`, so the admin results endpoint
+answers them 403 `AUTH_INSUFFICIENT_ROLE`. Session and MFA contracts also apply.
 
 ## Correction of Entry (US-FAC-002)
 

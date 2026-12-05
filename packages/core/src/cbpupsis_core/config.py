@@ -290,6 +290,12 @@ class Settings(BaseSettings):
     #: Days after submission before an uncompleted INC expires into 5.00.
     inc_completion_days: int = Field(default=365, ge=1)
 
+    # --- Faculty evaluation (US-FORM-001) ---
+    #: Fewest answers a section needs before its evaluation results are shown.
+    #: Below it, results say only ``insufficientResponses`` (AC-FORM-001.8), so
+    #: a small class cannot single out one student's answers.
+    evaluation_min_responses: int = Field(default=5, ge=1)
+
     # --- Academic standing ---
     #: Inclusive deficiency percentage upper bounds for each standing tier.
     standing_warning_1_max_deficiency: Decimal = Field(default=Decimal("15.00"))

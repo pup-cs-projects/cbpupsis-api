@@ -2736,6 +2736,96 @@
         }
       }
     },
+    "/api/v1/student/evaluations": {
+      "get": {
+        "tags": [
+          "student-evaluations"
+        ],
+        "summary": "List Evaluations",
+        "description": "List your enrolled sections for the evaluation period, each with its\ninstructor and `evaluated` flag, plus the questions and the 1 to 5 scale.",
+        "operationId": "list_student_evaluations",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentEvaluationList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "Missing CreateFacultyEvaluation permission."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "student-evaluations"
+        ],
+        "summary": "Submit Evaluation",
+        "description": "Submit one anonymous evaluation for a section you are enrolled in.\n\nThe answers are stored without your id; only a separate \"evaluated\" mark\nnames you, and it holds no answers.",
+        "operationId": "submit_student_evaluation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSubmitted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "EVALUATION_PERIOD_CLOSED with `opensAt` and `closesAt`, or a missing permission."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: not enrolled in the section."
+          },
+          "409": {
+            "description": "EVALUATION_ALREADY_SUBMITTED for this section."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/student/schedule": {
       "get": {
         "tags": [
@@ -4430,6 +4520,58 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faculty/sections/{section_id}/evaluation-results": {
+      "get": {
+        "tags": [
+          "faculty-sections"
+        ],
+        "summary": "Section Evaluation Results",
+        "description": "Anonymous evaluation results for one of your sections (US-FORM-001).\n\nTotals per question and a shuffled comment list, never a student id. Below\n`minimumResponses` answers, `insufficientResponses` is true and no ratings\nor comments are returned.",
+        "operationId": "get_faculty_section_evaluation_results",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "section_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Section Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionEvaluationResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND for a section not assigned to you."
           },
           "422": {
             "description": "Validation Error",
@@ -8982,6 +9124,111 @@
         }
       }
     },
+    "/api/v1/admin/evaluation-results": {
+      "get": {
+        "tags": [
+          "admin-evaluation-results"
+        ],
+        "summary": "List Evaluation Results",
+        "description": "Anonymous results for sections in your scope.\n\n`sectionId` narrows to one section (404 when outside your scope). Otherwise\none term's sections are listed: `termId`, else the term of the current\nevaluation period, else the current term. Each item has totals per question\nand shuffled comments, or `insufficientResponses: true` and neither.",
+        "operationId": "list_admin_evaluation_results",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sectionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sectionid"
+            }
+          },
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationResultPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "Missing ReadAllFacultyEvaluation (Registrar, Finance)."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND for a section outside your scope."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -13202,6 +13449,210 @@
         "title": "EnrollmentSummaryRead",
         "description": "Enrolled load, limits, and schedule link for a term."
       },
+      "EvaluableSection": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "sectionName": {
+            "type": "string",
+            "title": "Sectionname"
+          },
+          "courseCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursetitle"
+          },
+          "instructorName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructorname"
+          },
+          "evaluated": {
+            "type": "boolean",
+            "title": "Evaluated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectionId",
+          "sectionName",
+          "evaluated"
+        ],
+        "title": "EvaluableSection",
+        "description": "One enrolled section of the period's term (AC-FORM-001.1)."
+      },
+      "EvaluationPeriodRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "academicTermId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Academictermid"
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opensat"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Closesat"
+          },
+          "isOpen": {
+            "type": "boolean",
+            "title": "Isopen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "academicTermId",
+          "opensAt",
+          "closesAt",
+          "isOpen"
+        ],
+        "title": "EvaluationPeriodRead",
+        "description": "The evaluation period that applies to the listed sections."
+      },
+      "EvaluationQuestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "EvaluationQuestion",
+        "description": "One question of the form; ``ratings`` in a submission are keyed by ``id``."
+      },
+      "EvaluationResultPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SectionEvaluationResult"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "EvaluationResultPage"
+      },
+      "EvaluationSubmit": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "ratings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Ratings",
+            "description": "A rating from 1 to 5 for every question id, and nothing else."
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sectionId",
+          "ratings"
+        ],
+        "title": "EvaluationSubmit",
+        "description": "One evaluation: a rating for every question and an optional comment."
+      },
+      "EvaluationSubmitted": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "evaluated": {
+            "type": "boolean",
+            "const": true,
+            "title": "Evaluated",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectionId"
+        ],
+        "title": "EvaluationSubmitted",
+        "description": "Accepted (AC-FORM-001.2). No answer id is returned to the student."
+      },
       "FacultyCourseAttemptRead": {
         "properties": {
           "enrollmentId": {
@@ -14206,6 +14657,22 @@
             "description": "Optional remarks for this grade entry.",
             "examples": [
               "Draft mark"
+            ]
+          },
+          "completionDeadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completiondeadline",
+            "description": "Optional INC completion deadline (Manila date) chosen by the faculty, from today up to the one-year limit. Omit to use the limit.",
+            "examples": [
+              "2027-05-31"
             ]
           }
         },
@@ -16466,6 +16933,55 @@
         ],
         "title": "ProgramTuitionRateRead"
       },
+      "QuestionResult": {
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "title": "Questionid"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts",
+            "description": "Answers per rating, keyed \"1\" to \"5\"; every key is present."
+          },
+          "average": {
+            "type": "number",
+            "title": "Average"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questionId",
+          "text",
+          "counts",
+          "average"
+        ],
+        "title": "QuestionResult",
+        "description": "Totals for one question: how many answers gave each rating."
+      },
+      "RatingScale": {
+        "properties": {
+          "min": {
+            "type": "integer",
+            "title": "Min",
+            "default": 1
+          },
+          "max": {
+            "type": "integer",
+            "title": "Max",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "title": "RatingScale"
+      },
       "RecordIdentity": {
         "properties": {
           "student_number": {
@@ -17047,6 +17563,97 @@
         ],
         "title": "ScholasticStandingRead",
         "description": "Scholastic standing evaluation and load impact."
+      },
+      "SectionEvaluationResult": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "sectionName": {
+            "type": "string",
+            "title": "Sectionname"
+          },
+          "academicTermId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Academictermid"
+          },
+          "courseCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursetitle"
+          },
+          "instructorName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructorname"
+          },
+          "responseCount": {
+            "type": "integer",
+            "title": "Responsecount"
+          },
+          "minimumResponses": {
+            "type": "integer",
+            "title": "Minimumresponses"
+          },
+          "insufficientResponses": {
+            "type": "boolean",
+            "title": "Insufficientresponses"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionResult"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "comments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Comments",
+            "description": "Shuffled on every read; never named."
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectionId",
+          "sectionName",
+          "academicTermId",
+          "responseCount",
+          "minimumResponses",
+          "insufficientResponses",
+          "questions",
+          "comments"
+        ],
+        "title": "SectionEvaluationResult",
+        "description": "Anonymous results for one section (AC-FORM-001.5, AC-FORM-001.8).\n\nBelow ``minimumResponses`` answers, ``insufficientResponses`` is true and\n``questions`` and ``comments`` are empty."
       },
       "SectionGradeEntryRead": {
         "properties": {
@@ -17893,6 +18500,45 @@
         ],
         "title": "StudentDegreeProgressRead",
         "description": "A student's curriculum degree progress, accounting for approved substitutions."
+      },
+      "StudentEvaluationList": {
+        "properties": {
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationPeriodRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "scale": {
+            "$ref": "#/components/schemas/RatingScale"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluableSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "questions",
+          "sections"
+        ],
+        "title": "StudentEvaluationList",
+        "description": "The caller's sections for the current evaluation period.\n\n``period`` is the open period, else the next one, else the last one; null\nwhen none is configured, and then ``sections`` is empty."
       },
       "StudentIdentityRead": {
         "properties": {

@@ -115,6 +115,8 @@ def test_student_records_have_one_public_route_per_operation(app: FastAPI) -> No
         ("get", "/api/v1/student/enrollment/available-courses"),
         ("post", "/api/v1/student/enrollment/submit"),
         ("post", "/api/v1/student/enrollment/overload"),
+        ("get", "/api/v1/student/evaluations"),
+        ("post", "/api/v1/student/evaluations"),
         ("post", "/api/v1/student/payments"),
         ("get", "/api/v1/student/payments/{payment_id}"),
         ("get", "/api/v1/student/payments/{payment_id}/receipt"),
