@@ -10,7 +10,7 @@ Add the row in the same commit as the code that raises it.
 
 | | |
 |---|---|
-| **Last updated** | 2026-11-18 |
+| **Last updated** | 2026-12-05 |
 | **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, and `evaluations` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
 
 ## Faculty evaluation (US-FORM-001)
@@ -306,6 +306,10 @@ and counts toward the lockout without issuing a session.
 | 409 | | Restore request is not pending | Approval of a restore that is not pending. | `superadmin_ops/exceptions.py` |
 | 403 | `DUAL_AUTH_SAME_ACTOR` | A different Superadmin must approve the restore | A restore requester tried to approve their own request. | `superadmin_ops/exceptions.py` |
 | 422 | `OVERRIDE_JUSTIFICATION_REQUIRED` | Override justification is required | Override reason missing, empty, or whitespace-only. | `superadmin_ops/exceptions.py` |
+| 404 | | No restore was requested for this backup | `GET /superadmin/backups/{backup_id}/restore-requests` for a backup with no restore request. | `superadmin_ops/exceptions.py` |
+| 409 | `BACKUP_CHECKSUM_MISMATCH` | The backup's SHA-256 does not match; the restore was stopped before anything was written | `POST .../restore-requests/approve`: the stored file's SHA-256 differs from the one recorded when it was taken. The request becomes `failed`, the audit trail gets the finished-restore row with `checksum_result: mismatch`, and nothing is written to the restore database (US-ADM-001, AC-ADM-001.4). | `superadmin_ops/exceptions.py` |
+| 422 | `RESTORE_TARGET_FORBIDDEN` | RESTORE_DATABASE_URL must name an isolated database, never production | `POST .../restore-requests/approve` when `RESTORE_DATABASE_URL` is unset or names the same host and database as `DATABASE_URL` or `DIRECT_DATABASE_URL` (a Neon `-pooler` host counts as its direct host). Nothing runs and the request stays `pending` (US-ADM-001, AC-ADM-001.5). | `superadmin_ops/exceptions.py` |
+| 503 | `BACKUP_STORAGE_NOT_CONFIGURED` | BACKUP_BUCKET is not set; there is no backup storage | `POST .../restore-requests/approve` on an environment without `BACKUP_BUCKET`, after the same-actor and target checks pass. | `superadmin_ops/exceptions.py` |
 
 ### users
 

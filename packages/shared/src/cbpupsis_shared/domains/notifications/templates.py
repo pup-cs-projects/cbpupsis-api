@@ -86,6 +86,10 @@ MESSAGES_BY_EVENT: dict[str, tuple[str, str]] = {
         "Incomplete completion reviewed",
         "A College Dean has reviewed an Incomplete completion request.",
     ),
+    "superadmin.backup_failed": (
+        "Scheduled database backup failed",
+        "The scheduled database backup failed. Check the backup worker logs.",
+    ),
     "grading.inc_expired": (
         "Incomplete grade expired",
         "An Incomplete grade passed its 365-day completion window. "
@@ -137,6 +141,15 @@ def render(event: Event) -> RenderedNotification:
             body = f"The Incomplete completion for {course_code} was rejected."
         if remarks:
             body += f" Remarks: {remarks}"
+    elif event.name == "superadmin.backup_failed":
+        reason = event.payload.get("reason") or "unknown reason"
+        failed_at = event.payload.get("failed_at") or "an unknown time"
+        run_key = event.payload.get("run_key") or "the daily backup"
+        body = (
+            f"The scheduled database backup ({run_key}) failed at {failed_at}. "
+            f"Reason: {reason}. No backup was stored for this run; check the "
+            "backup worker logs and run it again."
+        )
     elif event.name == "grading.inc_expired":
         course_code = event.payload.get("course_code") or "a course"
         title = f"Incomplete grade expired for {course_code}"

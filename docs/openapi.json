@@ -8148,6 +8148,32 @@
         }
       }
     },
+    "/api/v1/superadmin/backups": {
+      "get": {
+        "tags": [
+          "superadmin"
+        ],
+        "summary": "List Backups",
+        "operationId": "list_backups_api_v1_superadmin_backups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/superadmin/backups/{backup_id}/restore-requests": {
       "post": {
         "tags": [
@@ -8179,6 +8205,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RestoreRequestRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "superadmin"
+        ],
+        "summary": "Restore Status",
+        "operationId": "restore_status_api_v1_superadmin_backups__backup_id__restore_requests_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "backup_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Backup Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreStatusRead"
                 }
               }
             }
@@ -11085,6 +11157,92 @@
         ],
         "title": "AvatarUploadRead",
         "description": "Confirmation returned when a student uploads a valid profile picture."
+      },
+      "BackupList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BackupRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "title": "Retentiondays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "retentionDays"
+        ],
+        "title": "BackupList",
+        "description": "Every backup still kept, newest first."
+      },
+      "BackupRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "title": "Sizebytes"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "checksumVerified": {
+            "type": "boolean",
+            "title": "Checksumverified"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "restoreStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "running",
+                  "succeeded",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restorestatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "createdAt",
+          "sizeBytes",
+          "type",
+          "checksumVerified",
+          "status"
+        ],
+        "title": "BackupRead",
+        "description": "One backup in the Superadmin's list (AC-ADM-001.1)."
       },
       "Body_file_faculty_grade_correction": {
         "properties": {
@@ -17090,6 +17248,45 @@
         "title": "ResetTokenVerificationResponse",
         "description": "Policy information for a valid reset link; does not consume the token."
       },
+      "RestoreProgress": {
+        "properties": {
+          "percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent"
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedat"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "percent"
+        ],
+        "title": "RestoreProgress"
+      },
       "RestoreRequestRead": {
         "properties": {
           "backup_id": {
@@ -17133,6 +17330,89 @@
           "requested_at"
         ],
         "title": "RestoreRequestRead"
+      },
+      "RestoreStatusRead": {
+        "properties": {
+          "backupId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Backupid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "requestedBy": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requestedby"
+          },
+          "approvedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approvedby"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requestedat"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/RestoreProgress"
+          },
+          "checksumVerified": {
+            "type": "boolean",
+            "title": "Checksumverified"
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errorcode"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "type": "object",
+        "required": [
+          "backupId",
+          "status",
+          "requestedBy",
+          "approvedBy",
+          "requestedAt",
+          "progress",
+          "checksumVerified"
+        ],
+        "title": "RestoreStatusRead",
+        "description": "A backup's restore request and its progress (AC-ADM-001.6)."
       },
       "RosterEntryRead": {
         "properties": {

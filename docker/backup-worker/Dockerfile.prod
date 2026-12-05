@@ -1,0 +1,46 @@
+# syntax=docker/dockerfile:1
+#
+# Production image for the backup worker (US-ADM-001) on AWS Lambda. Built like
+# docker/calendar-worker/Dockerfile.prod: Lambda's Python runtime calls
+# cbpupsis_api_admin.backup_worker.lambda_handler directly, once a day from the
+# EventBridge schedule and once per approved restore from the admin API. It
+# differs in one way: it installs the PostgreSQL client tools (pg_dump,
+# pg_restore), whose major version must be at least the server's.
+#
+# The function needs BACKUP_BUCKET and, for restores, RESTORE_DATABASE_URL in
+# the app secret; cbpupsis-infra gives it a 900 second timeout and a 4 GB /tmp.
+#
+# Build from the PROJECT ROOT, not from docker/:
+#   docker build -f docker/backup-worker/Dockerfile.prod -t backup-worker .
+
+# ---------- build stage ----------
+FROM public.ecr.aws/lambda/python:3.12 AS build
+
+COPY --from=ghcr.io/astral-sh/uv:0.9.9 /uv /bin/
+
+WORKDIR /build
+
+COPY pyproject.toml uv.lock ./
+COPY packages/core ./packages/core
+COPY packages/database ./packages/database
+COPY packages/shared ./packages/shared
+COPY apps/api-admin ./apps/api-admin
+
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv export --frozen --no-dev --no-editable --no-hashes \
+      --package cbpupsis-api-admin --format requirements-txt -o requirements.txt && \
+    uv pip install --no-deps --compile-bytecode --python python3.12 \
+      --target /build/task -r requirements.txt
+
+# ---------- runtime stage ----------
+FROM public.ecr.aws/lambda/python:3.12 AS runtime
+
+# Neon runs PostgreSQL 17; pg_dump refuses a newer server than itself.
+ARG PG_MAJOR=17
+RUN dnf install -y "postgresql${PG_MAJOR}" && dnf clean all
+
+COPY --from=build /build/task ${LAMBDA_TASK_ROOT}
+
+# Secrets are injected at runtime (Secrets Manager, env), never baked into a
+# layer: anyone who can pull the image can read every layer.
+CMD ["cbpupsis_api_admin.backup_worker.lambda_handler"]
