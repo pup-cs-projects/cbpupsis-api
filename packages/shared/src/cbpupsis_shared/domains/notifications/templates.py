@@ -91,6 +91,10 @@ MESSAGES_BY_EVENT: dict[str, tuple[str, str]] = {
         "An Incomplete grade whose 365-day completion window elapsed has expired "
         "to 5.00.",
     ),
+    "academic_standing.appeal_decided": (
+        "Academic standing appeal reviewed",
+        "A College Dean has decided your academic standing appeal.",
+    ),
 }
 
 
@@ -138,6 +142,14 @@ def render(event: Event) -> RenderedNotification:
             f"The Incomplete mark for {course_code} was not completed before its "
             "deadline and has been converted to 5.00."
         )
+    elif event.name == "academic_standing.appeal_decided":
+        state = str(event.payload.get("state", "DECIDED")).upper()
+        remarks = event.payload.get("remarks")
+        verb = "granted" if state == "GRANTED" else "denied"
+        title = f"Academic standing appeal {verb}"
+        body = f"Your academic standing appeal has been {verb}."
+        if remarks:
+            body += f" Remarks: {remarks}"
     return RenderedNotification(
         notification_type=event.name,
         title=title,

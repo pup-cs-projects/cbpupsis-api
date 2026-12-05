@@ -11,7 +11,18 @@ Add the row in the same commit as the code that raises it.
 | | |
 |---|---|
 | **Last updated** | 2026-11-18 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, and `enrollment` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, and `evaluations` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+
+## Faculty evaluation (US-FORM-001)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 403 | `EVALUATION_PERIOD_CLOSED` | Submitting an evaluation while no active period in `faculty_evaluation_periods` is open for the section's term. `opensAt` and `closesAt` name the period that applies (the next one, else the last one), or are null when the term has none. Nothing is stored. |
+| 409 | `EVALUATION_ALREADY_SUBMITTED` | The student already evaluated this section. Nothing is stored. |
+| 404 | `RESOURCE_NOT_FOUND` | Existing shared code: the student is not enrolled in the section, the faculty member does not teach it, or it is outside a Chair's department or a Dean's college. |
+
+Registrar and Finance hold no `ReadAllFacultyEvaluation`, so the admin results endpoint
+answers them 403 `AUTH_INSUFFICIENT_ROLE`. Session and MFA contracts also apply.
 
 ## Correction of Entry (US-FAC-002)
 
@@ -113,6 +124,17 @@ the standard 403 missing-permission response.
 | 409 | `REQUEST_ALREADY_DECIDED` | An Incomplete completion request has already been endorsed or rejected. |
 | 422 | `DECISION_REMARKS_REQUIRED` | A College Dean rejected an Incomplete completion without non-blank remarks. |
 | 404 | `RESOURCE_NOT_FOUND` | The section or Incomplete record does not exist or is outside the signed-in faculty member's sections or the College Dean's own college (byte-identical apart from `request_id`). |
+
+## Academic standing and appeals (US-ACAD-001)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 409 | `ACAD_APPEAL_NOT_ALLOWED` | Only a restricting standing (Warning Level 2, Probation, College Dropping, University Dismissal) can be appealed; Good Standing and Warning Level 1 cannot. |
+| 409 | `ACAD_APPEAL_ALREADY_OPEN` | A student already has an open (`PENDING_REVIEW`) standing appeal for the same term. |
+| 409 | `REQUEST_ALREADY_DECIDED` | The standing appeal has already been granted or denied. |
+| 422 | `DECISION_REMARKS_REQUIRED` | Deciding a standing appeal requires non-blank remarks. |
+| 404 | `RESOURCE_NOT_FOUND` | The standing record or appeal does not exist, belongs to another student, or is outside the Admin caller's department or college scope. |
+| 403 | — | Session lacks the required permission (`ReadAcademicStanding`, `CreateStandingAppeal`, `ReadStandingAppeal`, or `DecideStandingAppeal`), or a Chairperson or Registrar attempted `PATCH /api/v1/admin/standing-appeals/{appealId}`. |
 
 ## Student account and payments (US-FIN-001)
 

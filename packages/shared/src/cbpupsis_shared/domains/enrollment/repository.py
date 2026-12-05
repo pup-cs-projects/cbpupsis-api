@@ -1106,3 +1106,46 @@ async def list_section_enrollments_batch(
         .where(StudentCourseEnrollment.section_id.in_(section_ids))
     )
     return list(result.mappings().all())
+
+
+async def list_term_course_enrollments(
+    db: AsyncSession,
+    term_id: uuid.UUID,
+    *,
+    student_id: uuid.UUID | None = None,
+):
+    """List course enrollments in a term, optionally scoped to one student.
+
+    SQL::
+
+        SELECT sce.id AS enrollment_id, te.student_id, sce.academic_term_id,
+               sce.section_id, sce.status
+        FROM student_course_enrollments sce
+        JOIN term_enrollments te
+          ON sce.term_enrollment_id = te.id
+         AND sce.academic_term_id = te.academic_term_id
+        WHERE sce.academic_term_id = :term_id
+          [AND te.student_id = :student_id];
+    """
+    stmt = (
+        select(
+            StudentCourseEnrollment.id.label("enrollment_id"),
+            TermEnrollment.student_id,
+            StudentCourseEnrollment.academic_term_id,
+            StudentCourseEnrollment.section_id,
+            StudentCourseEnrollment.status,
+        )
+        .join(
+            TermEnrollment,
+            (StudentCourseEnrollment.term_enrollment_id == TermEnrollment.id)
+            & (
+                StudentCourseEnrollment.academic_term_id
+                == TermEnrollment.academic_term_id
+            ),
+        )
+        .where(StudentCourseEnrollment.academic_term_id == term_id)
+    )
+    if student_id is not None:
+        stmt = stmt.where(TermEnrollment.student_id == student_id)
+    result = await db.execute(stmt)
+    return list(result.mappings().all())
