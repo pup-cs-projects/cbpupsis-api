@@ -19,6 +19,10 @@ ACTIVE_TERM_ENROLLMENT_STATUSES = frozenset(
 )
 ACTIVE_COURSE_ENROLLMENT_STATUSES = frozenset({"enrolled", ENROLLED_PENDING})
 ENROLLMENT_SUBMITTED_EVENT = "enrollment.confirmed"
+#: Published once, when the first Certificate of Registration makes the student
+#: OFFICIALLY_ENROLLED. ``enrollment.confirmed`` above is the earlier
+#: submission step, despite its name. US-ADM-004 emails on this one.
+OFFICIALLY_ENROLLED_EVENT = "enrollment.officially_enrolled"
 ENROLLMENT_SUBMITTED_ACTION = "enrollment.submitted"
 OVERLOAD_REQUEST_FILED_ACTION = "enrollment.overload_requested"
 OVERLOAD_REQUEST_DECIDED_EVENT = "enrollment.overload_decided"

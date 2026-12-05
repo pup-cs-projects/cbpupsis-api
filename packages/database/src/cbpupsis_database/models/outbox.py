@@ -35,6 +35,7 @@ from cbpupsis_database.base import Base, UUIDMixin
 EVENT_NAME_MAX_LENGTH = 100
 STATUS_MAX_LENGTH = 20
 CHANNEL_MAX_LENGTH = 32
+DEDUPE_KEY_MAX_LENGTH = 200
 
 
 class OutboxStatus(StrEnum):
@@ -127,7 +128,18 @@ class OutboxMessage(UUIDMixin, Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
+    #: Business-level identity for messages that must be staged at most once,
+    #: such as ``grades_posted:<section>:<student>``. NULL for ordinary
+    #: messages; both Postgres and SQLite let a UNIQUE index hold many NULLs,
+    #: so only keyed messages are constrained. Freed when a dispatched row is
+    #: pruned, so it guards against duplicate events, not against a genuinely
+    #: new occurrence weeks later.
+    dedupe_key: Mapped[str | None] = mapped_column(
+        String(DEDUPE_KEY_MAX_LENGTH), default=None
+    )
+
     __table_args__ = (
+        Index("uq_outbox_messages_dedupe_key", "dedupe_key", unique=True),
         # The claim query: WHERE status = 'pending' AND available_at <= now()
         # ORDER BY available_at. Partial on Postgres so the index never carries
         # the dispatched rows, which are the overwhelming majority over time.

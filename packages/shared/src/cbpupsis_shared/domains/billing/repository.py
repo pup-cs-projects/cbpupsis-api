@@ -458,3 +458,33 @@ def stage_reconciliation_run(
     row = PaymentReconciliationRun(run_key=run_key)
     db.add(row)
     return row
+
+
+async def list_overdue_unnotified_account_ids(
+    db: AsyncSession, *, before: date
+) -> list[uuid.UUID]:
+    """Return accounts past due, still owing, and not yet sent an overdue notice.
+
+    Ids only: the caller locks each row before changing it.
+
+    SQL:: SELECT id FROM student_billing_accounts
+          WHERE due_date < :before AND overdue_notified_at IS NULL
+            AND gross_amount + late_penalty_amount - fhe_subsidy_amount
+                - amount_paid > 0
+          ORDER BY due_date, id;
+    """
+    account = StudentBillingAccount
+    result = await db.scalars(
+        select(account.id)
+        .where(
+            account.due_date < before,
+            account.overdue_notified_at.is_(None),
+            account.gross_amount
+            + account.late_penalty_amount
+            - account.fhe_subsidy_amount
+            - account.amount_paid
+            > 0,
+        )
+        .order_by(account.due_date, account.id)
+    )
+    return list(result.all())

@@ -10,7 +10,7 @@ collection order.
 from __future__ import annotations
 
 from cbpupsis_shared import worker
-from cbpupsis_shared.domains.notifications import handlers
+from cbpupsis_shared.domains.notifications import handlers, student_emails
 from cbpupsis_shared.domains.notifications.constants import NOTIFIED_EVENTS
 
 
@@ -23,3 +23,9 @@ def register_notification_subscribers() -> None:
     """
     for event_name in NOTIFIED_EVENTS:
         worker.register_handler(event_name, handlers.deliver_event)
+    # US-ADM-004: a source event queues its email once; the queued message
+    # sends it once.
+    for event_name in student_emails.SOURCE_EVENTS:
+        worker.register_handler(event_name, student_emails.queue_email)
+    for event_name in student_emails.EMAIL_EVENTS:
+        worker.register_handler(event_name, student_emails.deliver_email)

@@ -26,6 +26,7 @@ from cbpupsis_shared.domains.billing.exceptions import (
     PaymentReceiptUnavailableError,
     WebhookSignatureInvalidError,
 )
+from cbpupsis_shared.domains.billing.overdue import sweep_overdue_accounts
 from cbpupsis_shared.domains.billing.provider import (
     GatewayCreateResult,
     GatewayRejected,
@@ -84,6 +85,7 @@ __all__ = [
     "read_stored_assessment",
     "reconcile_payments",
     "stage_assessment",
+    "sweep_overdue_accounts",
     "valid_webhook_token",
     "webhook_timestamp_is_fresh",
 ]

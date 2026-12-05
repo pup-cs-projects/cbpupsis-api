@@ -12,6 +12,7 @@ from sqlalchemy.exc import DBAPIError
 
 from cbpupsis_core import logged
 from cbpupsis_core.config import settings
+from cbpupsis_core.events import Event
 from cbpupsis_shared.domains.academics import client as academics
 from cbpupsis_shared.domains.audit import client as audit
 from cbpupsis_shared.domains.auth.exceptions import ResourceNotFoundError
@@ -29,6 +30,7 @@ from cbpupsis_shared.domains.enrollment.certificate_schemas import (
     VerificationTerm,
 )
 from cbpupsis_shared.domains.enrollment.certificate_security import crypt, token_hash
+from cbpupsis_shared.domains.enrollment.constants import OFFICIALLY_ENROLLED_EVENT
 from cbpupsis_shared.domains.enrollment.exceptions import (
     CertificateUnavailable,
     CorNotEnrolled,
@@ -36,6 +38,7 @@ from cbpupsis_shared.domains.enrollment.exceptions import (
 )
 from cbpupsis_shared.domains.sections import client as sections
 from cbpupsis_shared.domains.users import client as users
+from cbpupsis_shared.outbox import publish_transactional
 
 OFFICIAL = {"enrolled", "OFFICIALLY_ENROLLED"}
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}\Z")
@@ -270,6 +273,18 @@ async def _create(
         },
         occurred_at=issued_at,
     )
+    if not reissue and old != "OFFICIALLY_ENROLLED":
+        publish_transactional(
+            db,
+            Event(
+                name=OFFICIALLY_ENROLLED_EVENT,
+                payload={
+                    "user_id": str(enrollment.student_id),
+                    "enrollment_id": str(enrollment.id),
+                    "term_id": str(enrollment.academic_term_id),
+                },
+            ),
+        )
     await db.flush()
     return _metadata(row)
 
