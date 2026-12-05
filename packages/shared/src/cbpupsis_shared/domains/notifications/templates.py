@@ -88,8 +88,8 @@ MESSAGES_BY_EVENT: dict[str, tuple[str, str]] = {
     ),
     "grading.inc_expired": (
         "Incomplete grade expired",
-        "An Incomplete grade whose 365-day completion window elapsed has expired "
-        "to 5.00.",
+        "An Incomplete grade passed its 365-day completion window. "
+        "Sign in to the portal to see your record.",
     ),
     "academic_standing.appeal_decided": (
         "Academic standing appeal reviewed",
@@ -123,12 +123,14 @@ def render(event: Event) -> RenderedNotification:
     elif event.name == "grading.inc_completion_decided":
         state = str(event.payload.get("state", "DECIDED")).upper()
         course_code = event.payload.get("course_code") or "your course"
-        proposed_mark = event.payload.get("proposed_mark")
         remarks = event.payload.get("remarks")
         if state == "ENDORSED":
+            # No mark in the body: email goes through Resend, and grades stay in
+            # the portal (BR-AUTH-007, RA 10173).
             title = f"Incomplete completion endorsed for {course_code}"
-            body = f"The Incomplete completion for {course_code} was endorsed" + (
-                f" with final grade {proposed_mark}." if proposed_mark else "."
+            body = (
+                f"The Incomplete completion for {course_code} was endorsed. "
+                "Sign in to the portal to see your grade."
             )
         else:
             title = f"Incomplete completion rejected for {course_code}"
@@ -140,7 +142,7 @@ def render(event: Event) -> RenderedNotification:
         title = f"Incomplete grade expired for {course_code}"
         body = (
             f"The Incomplete mark for {course_code} was not completed before its "
-            "deadline and has been converted to 5.00."
+            "deadline. Sign in to the portal to see your grade."
         )
     elif event.name == "academic_standing.appeal_decided":
         state = str(event.payload.get("state", "DECIDED")).upper()
