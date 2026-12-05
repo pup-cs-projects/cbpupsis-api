@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from cbpupsis_api_student.domains.student_profile.constants import (
+    AVATAR_ACCEPTED_FORMATS,
     AVATAR_MAX_BYTES,
+    AVATAR_MAX_LABEL,
     PETITION_ROUTE,
 )
 from cbpupsis_core.exceptions import AppError, ForbiddenError, ValidationError
@@ -66,33 +68,37 @@ class ProfileValidationError(StudentProfileError, ValidationError):
         )
 
 
+def _avatar_limits() -> dict[str, object]:
+    """The allowed types and size limit every avatar refusal states."""
+    return {
+        "acceptedFormats": list(AVATAR_ACCEPTED_FORMATS),
+        "maxBytes": AVATAR_MAX_BYTES,
+    }
+
+
 class AvatarFileTooLargeError(StudentProfileError):
-    """The uploaded profile picture exceeds 5 MB (HTTP 413, AC-102.7)."""
+    """The uploaded profile picture exceeds 2 MB (HTTP 413, AC-STU-002.7)."""
 
     status_code = 413
     code = "FILE_TOO_LARGE"
 
     def __init__(self) -> None:
         super().__init__(
-            "File exceeds the 5 MB limit. Upload a JPEG or PNG image up to 5 MB.",
-            response_fields={
-                "maxBytes": AVATAR_MAX_BYTES,
-                "acceptedFormats": ["image/jpeg", "image/png"],
-            },
+            f"File exceeds the {AVATAR_MAX_LABEL} limit. "
+            f"Upload a JPEG or PNG image up to {AVATAR_MAX_LABEL}.",
+            response_fields={**_avatar_limits(), "details": _avatar_limits()},
         )
 
 
 class AvatarUnsupportedMediaTypeError(StudentProfileError):
-    """The uploaded file content is not a valid JPEG or PNG (HTTP 415, AC-102.7)."""
+    """The content is not a JPEG or PNG that decodes (HTTP 415, AC-STU-002.7)."""
 
     status_code = 415
     code = "UNSUPPORTED_MEDIA_TYPE"
 
     def __init__(self) -> None:
         super().__init__(
-            "Unsupported file format. Accepted formats are JPEG and PNG up to 5 MB.",
-            response_fields={
-                "acceptedFormats": ["image/jpeg", "image/png"],
-                "maxBytes": AVATAR_MAX_BYTES,
-            },
+            "Unsupported file format. "
+            f"Accepted formats are JPEG and PNG up to {AVATAR_MAX_LABEL}.",
+            response_fields={**_avatar_limits(), "details": _avatar_limits()},
         )

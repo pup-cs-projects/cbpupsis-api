@@ -7,8 +7,21 @@ from zoneinfo import ZoneInfo
 
 PETITION_ROUTE = "/api/v1/student/petitions/record-correction"
 
-#: 5 MB upload ceiling (AC-102.6, AC-102.7).
-AVATAR_MAX_BYTES = 5 * 1024 * 1024
+#: 2 MB upload ceiling (AC-STU-002.6, AC-STU-002.7).
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+
+#: The limit as people read it, for error messages and the API reference.
+AVATAR_MAX_LABEL = "2 MB"
+
+#: Content types a profile picture may have, judged from its bytes.
+AVATAR_ACCEPTED_FORMATS: tuple[str, ...] = ("image/jpeg", "image/png")
+
+#: Largest picture decoded, in pixels (6000 x 4000). A small file can declare a
+#: huge canvas (a decompression bomb), so the size is checked before decoding.
+AVATAR_MAX_PIXELS = 24_000_000
+
+#: JPEG quality used when an accepted picture is re-encoded.
+AVATAR_JPEG_QUALITY = 90
 
 #: Philippine mobile number shape: +639XXXXXXXXX or 09XXXXXXXXX (AC-102.4).
 PHILIPPINE_MOBILE_PATTERN = re.compile(r"^(?:\+639|09)\d{9}$")
