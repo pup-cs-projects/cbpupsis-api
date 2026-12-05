@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import logging
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -10,6 +12,7 @@ from ipaddress import ip_address
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import func, select
@@ -31,7 +34,11 @@ from cbpupsis_database.models.users import StudentProfile, User
 from cbpupsis_shared.domains.auth.exceptions import ResourceNotFoundError
 from cbpupsis_shared.domains.billing import account as account_service
 from cbpupsis_shared.domains.billing import service
-from cbpupsis_shared.domains.billing.constants import PAYMENT_PAID, PAYMENT_PENDING
+from cbpupsis_shared.domains.billing.constants import (
+    PAYMENT_FAILED,
+    PAYMENT_PAID,
+    PAYMENT_PENDING,
+)
 from cbpupsis_shared.domains.billing.exceptions import (
     AmountExceedsBalanceError,
     IdempotencyKeyRequiredError,
@@ -150,7 +157,7 @@ async def test_ac_fin_002_1_creates_one_hosted_checkout(db):
 
 
 @pytest.mark.asyncio
-async def test_ac_fin_002_2_requires_nonempty_idempotency_key(db):
+async def test_ac_fin_002_1_requires_nonempty_idempotency_key(db):
     user, _account = await _billing_account(db)
     with pytest.raises(IdempotencyKeyRequiredError) as failure:
         await _create(db, user, FakeGateway(), key="  ")
@@ -158,7 +165,7 @@ async def test_ac_fin_002_2_requires_nonempty_idempotency_key(db):
 
 
 @pytest.mark.asyncio
-async def test_ac_fin_002_3_replays_finished_key_byte_for_byte(db):
+async def test_ac_fin_002_2_replays_finished_key_byte_for_byte(db):
     user, _account = await _billing_account(db)
     gateway = FakeGateway()
     first = await _create(db, user, gateway)
@@ -168,7 +175,7 @@ async def test_ac_fin_002_3_replays_finished_key_byte_for_byte(db):
 
 
 @pytest.mark.asyncio
-async def test_ac_fin_002_4_concurrent_key_is_in_progress_exactly_once():
+async def test_ac_fin_002_3_and_4_concurrent_key_is_in_progress_exactly_once():
     database = Path.cwd() / f".test-payments-{uuid.uuid4().hex}.db"
     engine = create_async_engine(f"sqlite+aiosqlite:///{database}")
     async with engine.begin() as connection:
@@ -203,7 +210,7 @@ async def test_ac_fin_002_4_concurrent_key_is_in_progress_exactly_once():
 
 
 @pytest.mark.asyncio
-async def test_ac_fin_002_5_refuses_amount_above_unreserved_balance(db):
+async def test_ac_fin_002_refuses_amount_above_unreserved_balance(db):
     user, _account = await _billing_account(db, gross=Decimal("50.00"))
     with pytest.raises(AmountExceedsBalanceError) as failure:
         await _create(db, user, FakeGateway(), amount="50.01")
@@ -211,7 +218,7 @@ async def test_ac_fin_002_5_refuses_amount_above_unreserved_balance(db):
 
 
 @pytest.mark.asyncio
-async def test_ac_fin_002_6_gateway_rejection_is_stable_and_replay_safe(db):
+async def test_ac_fin_002_10_gateway_rejection_is_stable_and_replay_safe(db):
     user, _account = await _billing_account(db)
     gateway = FakeGateway()
     gateway.create_error = GatewayRejected("CHANNEL_UNAVAILABLE")
@@ -225,7 +232,7 @@ async def test_ac_fin_002_6_gateway_rejection_is_stable_and_replay_safe(db):
 
 
 @pytest.mark.asyncio
-async def test_ac_fin_002_7_timeout_stays_pending_and_replays_504(db):
+async def test_ac_fin_002_timeout_stays_pending_and_replays_504(db):
     user, _account = await _billing_account(db)
     gateway = FakeGateway()
     gateway.create_error = GatewayTimedOut()
@@ -239,7 +246,7 @@ async def test_ac_fin_002_7_timeout_stays_pending_and_replays_504(db):
     assert gateway.create_calls == 1
 
 
-def test_ac_fin_002_8_rejects_bad_token_and_stale_webhook(monkeypatch):
+def test_ac_fin_002_5_rejects_bad_token_and_stale_webhook(monkeypatch):
     monkeypatch.setattr(
         settings, "xendit_webhook_verification_token", SecretStr("known-token")
     )
@@ -252,7 +259,7 @@ def test_ac_fin_002_8_rejects_bad_token_and_stale_webhook(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_ac_fin_002_9_duplicate_webhook_settles_and_audits_once(db):
+async def test_ac_fin_002_6_and_9_duplicate_webhook_settles_and_audits_once(db):
     user, account = await _billing_account(db)
     result = await _create(db, user, FakeGateway())
     payment_id = uuid.UUID(result.body["paymentId"])
@@ -289,9 +296,7 @@ async def test_ac_fin_002_9_duplicate_webhook_settles_and_audits_once(db):
 
 
 @pytest.mark.asyncio
-async def test_ac_fin_002_10_reconciliation_run_key_cannot_settle_twice(
-    db, monkeypatch
-):
+async def test_ac_fin_002_7_reconciliation_run_key_cannot_settle_twice(db, monkeypatch):
     monkeypatch.setattr(settings, "payment_reconciliation_pending_seconds", 30)
     user, account = await _billing_account(db)
     create_gateway = FakeGateway()
@@ -446,7 +451,7 @@ def test_ac_fin_002_receipt_paid_at_formats_in_readable_utc8():
 
 
 @pytest.mark.asyncio
-async def test_ac_fin_002_3_and_6_http_replay_is_byte_identical_after_jsonb_reordering(
+async def test_ac_fin_002_2_http_replay_is_byte_identical_after_jsonb_reordering(
     db, monkeypatch
 ):
     import httpx
@@ -509,7 +514,7 @@ async def test_ac_fin_002_3_and_6_http_replay_is_byte_identical_after_jsonb_reor
         async with httpx.AsyncClient(
             transport=transport, base_url="http://test"
         ) as client:
-            # AC-FIN-002.3: 201 replay remains byte-for-byte identical even when
+            # AC-FIN-002.2: 201 replay remains byte-for-byte identical even when
             # PostgreSQL JSONB returns stored keys sorted by (len(key), key).
             first_201 = await client.post(
                 "/api/v1/student/payments",
@@ -532,7 +537,7 @@ async def test_ac_fin_002_3_and_6_http_replay_is_byte_identical_after_jsonb_reor
             assert replay_201.content == first_201.content
             assert replay_201.headers["X-Request-ID"] == "req-201-b"
 
-            # AC-FIN-002.6: 502 replay preserves original request_id in body and
+            # AC-FIN-002.10: 502 replay preserves original request_id in body and
             # remains byte-for-byte identical after PostgreSQL JSONB reordering.
             gateway.create_error = GatewayRejected("Xendit payments are not configured")
             first_502 = await client.post(
@@ -560,7 +565,7 @@ async def test_ac_fin_002_3_and_6_http_replay_is_byte_identical_after_jsonb_reor
             assert replay_502.json()["request_id"] == "req-502-a"
             assert replay_502.headers["X-Request-ID"] == "req-502-b"
 
-            # AC-FIN-002.7: 504 timeout replay also stays byte-for-byte identical
+            # 504 timeout replay also stays byte-for-byte identical
             # and retains the original request_id in the body.
             gateway.create_error = GatewayTimedOut()
             first_504 = await client.post(
@@ -590,3 +595,220 @@ async def test_ac_fin_002_3_and_6_http_replay_is_byte_identical_after_jsonb_reor
     finally:
         overrides.clear()
         overrides.update(previous)
+
+
+@contextlib.asynccontextmanager
+async def _student_http(db, user, monkeypatch, gateway):
+    """Drive the student app over HTTP with a fake gateway and one session."""
+    from cbpupsis_api_student.domains.student_auth.dependencies import (
+        require_student_session,
+    )
+    from cbpupsis_database.session import get_db
+    from cbpupsis_shared.domains.auth.dependencies import get_current_user
+    from cbpupsis_shared.domains.billing import client as billing_client
+    from cbpupsis_shared.domains.iam import service as iam_service
+
+    monkeypatch.setattr(billing_client, "XenditGateway", lambda: gateway)
+    monkeypatch.setattr(
+        settings, "xendit_webhook_verification_token", SecretStr("known-token")
+    )
+
+    async def allow_payments(*_args, **_kwargs):
+        return {"CreatePayment", "ReadPayment"}
+
+    monkeypatch.setattr(iam_service, "get_effective_permissions", allow_payments)
+
+    async def override_db():
+        yield db
+
+    overrides = student_app.dependency_overrides
+    previous = dict(overrides)
+    overrides[get_db] = override_db
+    overrides[get_current_user] = lambda: user
+    overrides[require_student_session] = lambda: user
+    try:
+        transport = httpx.ASGITransport(app=student_app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            yield client
+    finally:
+        overrides.clear()
+        overrides.update(previous)
+
+
+def _webhook_body(payment: Payment, *, created: datetime | None = None) -> dict:
+    return {
+        "event": "payment_session.completed",
+        "created": (created or datetime.now(UTC)).isoformat(),
+        "data": {
+            "reference_id": payment.merchant_reference,
+            "payment_session_id": payment.gateway_session_id,
+            "payment_id": "xendit-payment-http-1",
+        },
+    }
+
+
+WEBHOOK_PATH = "/api/v1/public/payments/webhooks/xendit"
+
+
+@pytest.mark.asyncio
+async def test_ac_fin_002_5_http_bad_or_stale_webhook_is_401_and_changes_nothing(
+    db, monkeypatch, caplog
+):
+    user, account = await _billing_account(db)
+    result = await _create(db, user, FakeGateway())
+    payment = await db.get(Payment, uuid.UUID(result.body["paymentId"]))
+
+    caplog.set_level(logging.WARNING)
+    async with _student_http(db, user, monkeypatch, FakeGateway()) as client:
+        wrong = await client.post(
+            WEBHOOK_PATH,
+            headers={"x-callback-token": "wrong-token"},
+            json=_webhook_body(payment),
+        )
+        missing = await client.post(WEBHOOK_PATH, json=_webhook_body(payment))
+        stale_at = datetime.now(UTC) - timedelta(
+            seconds=settings.xendit_webhook_tolerance_seconds + 60
+        )
+        stale = await client.post(
+            WEBHOOK_PATH,
+            headers={"x-callback-token": "known-token"},
+            json=_webhook_body(payment, created=stale_at),
+        )
+
+    for response in (wrong, missing, stale):
+        assert response.status_code == 401
+        assert response.json()["code"] == "WEBHOOK_SIGNATURE_INVALID"
+    messages = [record.getMessage() for record in caplog.records]
+    assert "payment.webhook_signature_invalid" in messages
+    assert "payment.webhook_timestamp_invalid" in messages
+    await db.refresh(account)
+    await db.refresh(payment)
+    assert account.amount_paid == Decimal("0.00")
+    assert payment.payment_status == PAYMENT_PENDING
+    assert await db.scalar(select(func.count()).select_from(PaymentWebhookEvent)) == 0
+    assert await db.scalar(select(func.count()).select_from(AuditEntry)) == 0
+
+
+@pytest.mark.asyncio
+async def test_ac_fin_002_6_http_duplicate_webhook_answers_200_and_settles_once(
+    db, monkeypatch, caplog
+):
+    user, account = await _billing_account(db)
+    result = await _create(db, user, FakeGateway())
+    payment = await db.get(Payment, uuid.UUID(result.body["paymentId"]))
+    body = _webhook_body(payment)
+
+    caplog.set_level(logging.INFO)
+    async with _student_http(db, user, monkeypatch, FakeGateway()) as client:
+        first = await client.post(
+            WEBHOOK_PATH, headers={"x-callback-token": "known-token"}, json=body
+        )
+        second = await client.post(
+            WEBHOOK_PATH, headers={"x-callback-token": "known-token"}, json=body
+        )
+
+    assert first.status_code == 200
+    assert first.json() == {"received": True, "duplicate": False}
+    assert second.status_code == 200
+    assert second.json() == {"received": True, "duplicate": True}
+    assert "payment.webhook_duplicate" in [r.getMessage() for r in caplog.records]
+    await db.refresh(account)
+    assert account.amount_paid == Decimal("100.00")
+    assert await db.scalar(select(func.count()).select_from(AuditEntry)) == 1
+
+
+@pytest.mark.asyncio
+async def test_ac_fin_002_8_reconciliation_closes_failed_attempt_balance_unchanged(
+    db, monkeypatch
+):
+    monkeypatch.setattr(settings, "payment_reconciliation_pending_seconds", 30)
+    user, account = await _billing_account(db)
+    create_gateway = FakeGateway()
+    create_gateway.create_error = GatewayTimedOut()
+    await _create(db, user, create_gateway)
+    payment = await db.scalar(select(Payment))
+    payment.created_at = datetime.now(UTC) - timedelta(minutes=5)
+    await db.commit()
+    gateway = FakeGateway()
+    gateway.status = GatewayStatusResult(GatewayState.FAILED, reason="EXPIRED")
+
+    first = await service.reconcile_payments(db, run_key="run-failed", gateway=gateway)
+    second = await service.reconcile_payments(
+        db, run_key="run-failed-2", gateway=gateway
+    )
+
+    await db.refresh(account)
+    await db.refresh(payment)
+    assert first.failed == 1
+    assert second.processed == 0
+    assert payment.payment_status == PAYMENT_FAILED
+    assert payment.failure_reason == "EXPIRED"
+    assert account.amount_paid == Decimal("0.00")
+    assert await db.scalar(select(func.count()).select_from(AuditEntry)) == 0
+
+
+@pytest.mark.asyncio
+async def test_ac_fin_002_9_settlement_audit_records_old_and_new_balance(db):
+    user, _account = await _billing_account(db, gross=Decimal("1000.00"))
+    result = await _create(db, user, FakeGateway(), amount="250.00")
+    payment_id = uuid.UUID(result.body["paymentId"])
+
+    assert await service.settle_payment(
+        db,
+        payment_id=payment_id,
+        gateway_reference="paid-audit-1",
+        source="reconciliation",
+    )
+
+    audits = (await db.scalars(select(AuditEntry))).all()
+    assert len(audits) == 1
+    audit = audits[0]
+    assert audit.prior_state == {"balance": "1000.00"}
+    assert audit.new_state == {"balance": "750.00"}
+    assert audit.payload["gatewayReference"] == "paid-audit-1"
+    assert audit.payload["amount"] == "250.00"
+    assert audit.payload["actor"] == "reconciliation"
+    assert audit.payload["timestamp"].endswith("+08:00")
+    assert audit.payload["clientIp"] == "198.51.100.4"
+    assert audit.actor_id == user.id
+
+
+@pytest.mark.asyncio
+async def test_ac_fin_002_10_failed_payment_shows_reason_and_student_can_retry(
+    db, monkeypatch
+):
+    user, account = await _billing_account(db, gross=Decimal("500.00"))
+    gateway = FakeGateway()
+    gateway.create_error = GatewayRejected("CHANNEL_UNAVAILABLE")
+
+    async with _student_http(db, user, monkeypatch, gateway) as client:
+        rejected = await client.post(
+            "/api/v1/student/payments",
+            headers={"Idempotency-Key": "fail-1"},
+            json={"amount": "500.00"},
+        )
+        failed = await db.scalar(
+            select(Payment).where(Payment.idempotency_key == "fail-1")
+        )
+        detail = await client.get(f"/api/v1/student/payments/{failed.id}")
+
+        gateway.create_error = None
+        retried = await client.post(
+            "/api/v1/student/payments",
+            headers={"Idempotency-Key": "fail-2"},
+            json={"amount": "500.00"},
+        )
+
+    assert rejected.status_code == 502
+    assert rejected.json()["reason"] == "CHANNEL_UNAVAILABLE"
+    assert detail.status_code == 200
+    assert detail.json()["state"] == PAYMENT_FAILED
+    assert detail.json()["failureReason"] == "CHANNEL_UNAVAILABLE"
+    assert detail.json()["amount"] == "500.00"
+    await db.refresh(account)
+    assert account.amount_paid == Decimal("0.00")
+    assert retried.status_code == 201
+    assert retried.json()["state"] == PAYMENT_PENDING
+    assert gateway.create_calls == 2

@@ -16197,6 +16197,17 @@
             ],
             "title": "Receiptnumber"
           },
+          "failureReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failurereason"
+          },
           "paidAt": {
             "anyOf": [
               {
