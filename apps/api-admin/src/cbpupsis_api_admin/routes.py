@@ -15,7 +15,10 @@ from fastapi import FastAPI
 from cbpupsis_api_admin.domains.add_drop_requests.router import (
     router as add_drop_requests_router,
 )
-from cbpupsis_api_admin.domains.admin_auth.dependencies import require_waiver_reviewer
+from cbpupsis_api_admin.domains.admin_auth.dependencies import (
+    require_admin_permission,
+    require_waiver_reviewer,
+)
 from cbpupsis_api_admin.domains.admin_auth.router import (
     protected_router as admin_router,
 )
@@ -51,6 +54,13 @@ from cbpupsis_shared.domains.enrollment.constants import (
     READ_WAIVER_REQUEST,
 )
 from cbpupsis_shared.domains.enrollment.router import build_admin_router
+from cbpupsis_shared.domains.shift_requests.constants import (
+    DECIDE_SHIFT_REQUEST,
+    READ_SHIFT_REQUEST,
+)
+from cbpupsis_shared.domains.shift_requests.router import (
+    build_admin_router as build_shift_requests_admin_router,
+)
 from cbpupsis_shared.routes import (
     AUDIT,
     COMMON_MOUNTS,
@@ -105,6 +115,14 @@ MOUNTS: tuple[RouterMount, ...] = (
         ),
         "/admin/waiver-requests",
         "waiver-requests",
+    ),
+    RouterMount(
+        build_shift_requests_admin_router(
+            require_admin_permission(READ_SHIFT_REQUEST),
+            require_admin_permission(DECIDE_SHIFT_REQUEST),
+        ),
+        "/admin/shift-requests",
+        "admin-shift-requests",
     ),
     ADMIN_CATALOG,
     RouterMount(

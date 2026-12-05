@@ -1018,3 +1018,38 @@ def update_student_curriculum(
     """
     profile.curriculum_id = curriculum_id
     return profile
+
+
+async def get_student_profile_for_update(
+    db: AsyncSession, user_id: uuid.UUID
+) -> StudentProfile | None:
+    """Lock and return a student profile row for update, or ``None``.
+
+    SQL::
+
+        SELECT * FROM student_profiles WHERE user_id = :user_id FOR UPDATE
+    """
+    return await db.scalar(
+        select(StudentProfile)
+        .where(StudentProfile.user_id == user_id)
+        .with_for_update()
+    )
+
+
+def update_student_program(
+    profile: StudentProfile,
+    *,
+    program_id: uuid.UUID,
+    curriculum_id: uuid.UUID | None,
+) -> StudentProfile:
+    """Stage a program and curriculum version change onto a student profile.
+
+    SQL::
+
+        UPDATE student_profiles
+        SET program_id = :program_id, curriculum_id = :curriculum_id
+        WHERE user_id = :user_id
+    """
+    profile.program_id = program_id
+    profile.curriculum_id = curriculum_id
+    return profile

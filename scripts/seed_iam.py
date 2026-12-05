@@ -117,6 +117,12 @@ PERMISSIONS: list[tuple[str, str]] = [
     ),
     ("ReadProfile", "Read your own profile"),
     ("UpdateProfile", "Update editable fields on your own profile"),
+    ("CreateShiftRequest", "File your own program shift request"),
+    ("ReadShiftRequest", "Read program shift requests within your Admin scope"),
+    (
+        "DecideShiftRequest",
+        "Release, accept, apply, or reject an in-scope shift request",
+    ),
 ]
 
 #: Policies as reusable bundles of the permissions above. name -> [actions]
@@ -163,6 +169,9 @@ POLICIES: dict[str, list[str]] = {
     "IncompleteCompletionAdmin": ["ApproveIncompleteCompletion"],
     "FeeStructureAdmin": ["ManageFeeStructure"],
     "ProfileAuthor": ["ReadProfile", "UpdateProfile"],
+    "ShiftRequestAuthor": ["CreateShiftRequest"],
+    "ShiftRequestReader": ["ReadShiftRequest"],
+    "ShiftRequestAdmin": ["ReadShiftRequest", "DecideShiftRequest"],
 }
 
 #: Policies reserved for the separate Superadmin role. They are seeded now
@@ -190,9 +199,9 @@ GROUPS: dict[str, list[str]] = {
     ],
     # Split admin position groups with their distinct policies (BR-AUTH-005):
     ADVISOR_GROUP: ["AdvisingRecordReader"],
-    CHAIR_GROUP: ["CourseSectionModerator"],
-    DEAN_GROUP: ["CurriculumModerator"],
-    REGISTRAR_GROUP: ["GradeModerator"],
+    CHAIR_GROUP: ["CourseSectionModerator", "ShiftRequestReader"],
+    DEAN_GROUP: ["CurriculumModerator", "ShiftRequestAdmin"],
+    REGISTRAR_GROUP: ["GradeModerator", "ShiftRequestAdmin"],
     FINANCE_GROUP: ["BillingAdmin"],
     # Admin is one authenticated role whose position controls data scope. Its
     # product permissions (Home, Calendar, Courses, Enrollment) will be attached
@@ -219,6 +228,7 @@ GROUPS: dict[str, list[str]] = {
         "EnrollmentAuthor",
         "OverloadRequestAuthor",
         "AddDropRequestAuthor",
+        "ShiftRequestAuthor",
     ],
     SUPERADMIN_GROUP: list(POLICIES),
 }

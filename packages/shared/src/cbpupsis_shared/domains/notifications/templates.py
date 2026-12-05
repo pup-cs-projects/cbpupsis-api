@@ -91,6 +91,10 @@ MESSAGES_BY_EVENT: dict[str, tuple[str, str]] = {
         "An Incomplete grade whose 365-day completion window elapsed has expired "
         "to 5.00.",
     ),
+    "form.shift_request_decided": (
+        "Shift request updated",
+        "A decision was recorded on your program shift request.",
+    ),
 }
 
 
@@ -138,6 +142,18 @@ def render(event: Event) -> RenderedNotification:
             f"The Incomplete mark for {course_code} was not completed before its "
             "deadline and has been converted to 5.00."
         )
+    elif event.name == "form.shift_request_decided":
+        step = str(event.payload.get("step") or "REVIEW").replace("_", " ").title()
+        decision = str(event.payload.get("decision") or "DECIDED").upper()
+        target_code = event.payload.get("target_program_code") or "target program"
+        remarks = event.payload.get("remarks")
+        title = f"Shift request {decision.lower()} ({step})"
+        body = (
+            f"Your shift request to {target_code} was {decision.lower()} at step "
+            f"{step}."
+        )
+        if remarks:
+            body += f" Remarks: {remarks}"
     return RenderedNotification(
         notification_type=event.name,
         title=title,

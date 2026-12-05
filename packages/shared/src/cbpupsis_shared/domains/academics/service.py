@@ -32,6 +32,17 @@ async def get_current_term(db: AsyncSession) -> AcademicTermRead | None:
     return AcademicTermRead.model_validate(row)
 
 
+async def get_next_term(db: AsyncSession) -> AcademicTermRead | None:
+    """Return the earliest academic term starting after the current term, if any."""
+    current = await repository.get_current_term(db)
+    if current is None:
+        return None
+    upcoming = await repository.terms_after(db, current.start_date)
+    if not upcoming:
+        return None
+    return AcademicTermRead.model_validate(upcoming[0])
+
+
 async def list_all_terms(db: AsyncSession) -> list[AcademicTermRead]:
     """Return every academic term, current first, then newest first."""
     rows = await repository.list_all_terms(db)

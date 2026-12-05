@@ -121,6 +121,9 @@ def test_student_records_have_one_public_route_per_operation(app: FastAPI) -> No
         ("post", "/api/v1/student/schedule/google-calendar/authorization"),
         ("post", "/api/v1/student/schedule/google-calendar/callback"),
         ("post", "/api/v1/student/schedule/google-calendar/sync"),
+        ("post", "/api/v1/student/shift-requests"),
+        ("get", "/api/v1/student/shift-requests"),
+        ("get", "/api/v1/student/shift-requests/{request_id}"),
     }
 
 

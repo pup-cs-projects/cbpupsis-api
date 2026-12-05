@@ -118,6 +118,46 @@ async def get_curriculum(
     return None if row is None else CurriculumRead.model_validate(row)
 
 
+async def resolve_curriculum_for_program(
+    db: AsyncSession,
+    *,
+    program_id: uuid.UUID,
+    admission_year: int | None = None,
+) -> CurriculumRead | None:
+    """Select the active curriculum version for a program and admission cohort."""
+    versions = [
+        row
+        for row in await repository.list_program_curricula(db, program_id)
+        if row.is_active
+    ]
+    if not versions:
+        return None
+    if admission_year is not None:
+        eligible = [
+            row
+            for row in versions
+            if row.effective_admission_year is not None
+            and row.effective_admission_year <= admission_year
+        ]
+        if eligible:
+            chosen = max(
+                eligible,
+                key=lambda row: (
+                    row.effective_admission_year or 0,
+                    row.curriculum_year,
+                ),
+            )
+            return CurriculumRead.model_validate(chosen)
+    chosen = max(
+        versions,
+        key=lambda row: (
+            row.effective_admission_year or 0,
+            row.curriculum_year,
+        ),
+    )
+    return CurriculumRead.model_validate(chosen)
+
+
 async def get_prescribed_load(
     db: AsyncSession,
     *,

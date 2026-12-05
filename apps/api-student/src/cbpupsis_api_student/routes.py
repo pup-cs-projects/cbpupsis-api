@@ -6,6 +6,8 @@ an app-owned domain until the first student feature replaces it.
 
 from __future__ import annotations
 
+from fastapi import Depends
+
 from cbpupsis_api_student.domains.dashboard.router import (
     router as dashboard_router,
 )
@@ -27,6 +29,9 @@ from cbpupsis_api_student.domains.schedule.router import router as schedule_rout
 from cbpupsis_api_student.domains.student_account.router import (
     router as student_account_router,
 )
+from cbpupsis_api_student.domains.student_auth.dependencies import (
+    require_student_session,
+)
 from cbpupsis_api_student.domains.student_auth.router import (
     router as student_auth_router,
 )
@@ -38,7 +43,21 @@ from cbpupsis_api_student.domains.student_profile.router import (
     router as student_profile_router,
 )
 from cbpupsis_shared.application import RouterMount
+from cbpupsis_shared.domains.auth.dependencies import CurrentUser
+from cbpupsis_shared.domains.iam.dependencies import require_permission
+from cbpupsis_shared.domains.shift_requests.constants import CREATE_SHIFT_REQUEST
+from cbpupsis_shared.domains.shift_requests.router import (
+    build_student_router as build_shift_requests_student_router,
+)
 from cbpupsis_shared.routes import COMMON_MOUNTS
+
+
+async def _shift_request_student(
+    user: CurrentUser = Depends(require_student_session),
+    _authorized: CurrentUser = Depends(require_permission(CREATE_SHIFT_REQUEST)),
+) -> CurrentUser:
+    return user
+
 
 STUDENT_AUTH = RouterMount(student_auth_router, "/auth/student", "student-auth")
 STUDENT_PROFILE = RouterMount(
@@ -58,6 +77,11 @@ PAYMENTS = RouterMount(payments_router, "/student/payments", "student-payments")
 PAYMENT_WEBHOOKS = RouterMount(
     payments_public_router, "/public/payments", "payment-webhooks"
 )
+SHIFT_REQUESTS = RouterMount(
+    build_shift_requests_student_router(_shift_request_student),
+    "/student/shift-requests",
+    "student-shift-requests",
+)
 
 MOUNTS: tuple[RouterMount, ...] = (
     *COMMON_MOUNTS,
@@ -72,6 +96,7 @@ MOUNTS: tuple[RouterMount, ...] = (
     GOOGLE_CALENDAR,
     PAYMENTS,
     PAYMENT_WEBHOOKS,
+    SHIFT_REQUESTS,
     RouterMount(cor_router, "", "student-certificate"),
     RouterMount(cor_public_router, "", "public-certificate"),
 )

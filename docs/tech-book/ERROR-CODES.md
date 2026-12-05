@@ -11,7 +11,19 @@ Add the row in the same commit as the code that raises it.
 | | |
 |---|---|
 | **Last updated** | 2026-11-18 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, and `enrollment` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, and `shift_requests` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+
+## Shift requests (US-FORM-004)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 409 | `SHIFT_HOLD_OPEN` | The student has one or more unresolved holds blocking a shift filing. `details.holds` lists the open holds. |
+| 409 | `SHIFT_REQUEST_ALREADY_OPEN` | The student already has an open shift request (`PENDING_RELEASE`, `PENDING_ACCEPTANCE`, or `PENDING_REGISTRAR`). `details` includes `requestId` and `state`. |
+| 409 | `APPROVAL_OUT_OF_ORDER` | Decision attempted at the wrong workflow step or by a Dean outside that step's college. |
+| 409 | `REQUEST_ALREADY_DECIDED` | Decision attempted on an already applied or rejected shift request. |
+| 422 | `DECISION_REMARKS_REQUIRED` | Rejection attempted without non-blank remarks. |
+| 404 | `RESOURCE_NOT_FOUND` | Unknown target program, another student's shift request, or a request outside the Dean's college scope. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Missing `ReadShiftRequest` / `DecideShiftRequest`, Chair attempting a `PATCH`, Registrar attempting `RELEASE` or `ACCEPT`, or student calling admin shift routes. |
 
 ## Correction of Entry (US-FAC-002)
 

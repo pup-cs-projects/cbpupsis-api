@@ -3213,6 +3213,158 @@
         }
       }
     },
+    "/api/v1/student/shift-requests": {
+      "get": {
+        "tags": [
+          "student-shift-requests"
+        ],
+        "summary": "List Own Shift Requests",
+        "description": "List shift requests filed by the signed-in student.",
+        "operationId": "list_student_shift_requests",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShiftRequestRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Student Shift Requests"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateShiftRequest permission is required."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "student-shift-requests"
+        ],
+        "summary": "Create Shift Request",
+        "description": "File a new shift request in PENDING_RELEASE.",
+        "operationId": "create_student_shift_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftRequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateShiftRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when the target program is unknown."
+          },
+          "409": {
+            "description": "SHIFT_HOLD_OPEN (with details.holds) or SHIFT_REQUEST_ALREADY_OPEN."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/student/shift-requests/{request_id}": {
+      "get": {
+        "tags": [
+          "student-shift-requests"
+        ],
+        "summary": "Get Own Shift Request",
+        "description": "Read one shift request owned by the signed-in student.",
+        "operationId": "get_student_shift_request",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateShiftRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when the request does not exist or belongs to another student."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/student/schedule/cor": {
       "post": {
         "tags": [
@@ -7891,6 +8043,107 @@
           },
           "422": {
             "description": "DECISION_REMARKS_REQUIRED for rejection; VALIDATION_ERROR for final approval without vpaaReference."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/shift-requests": {
+      "get": {
+        "tags": [
+          "admin-shift-requests"
+        ],
+        "summary": "List Shift Requests",
+        "description": "List shift requests within the caller's role and department/college scope.",
+        "operationId": "list_admin_shift_requests",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShiftRequestRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Admin Shift Requests"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live MFA-verified Admin session is required."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE when ReadShiftRequest is missing."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/shift-requests/{request_id}": {
+      "patch": {
+        "tags": [
+          "admin-shift-requests"
+        ],
+        "summary": "Decide Shift Request",
+        "description": "Record a RELEASE, ACCEPT, APPLY, or REJECT decision on a shift request.",
+        "operationId": "decide_admin_shift_request",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftRequestDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live MFA-verified Admin session is required."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE when DecideShiftRequest is missing or the caller's role cannot perform that decision."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside the Dean's college scope."
+          },
+          "409": {
+            "description": "APPROVAL_OUT_OF_ORDER or REQUEST_ALREADY_DECIDED."
+          },
+          "422": {
+            "description": "DECISION_REMARKS_REQUIRED when rejecting without remarks."
           }
         }
       }
@@ -16898,6 +17151,437 @@
         ],
         "title": "SectionMeetingRead",
         "description": "Weekly meeting slot returned by admin section endpoints."
+      },
+      "ShiftRequestCreate": {
+        "properties": {
+          "targetProgramCode": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Targetprogramcode"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "targetProgramCode",
+          "reason"
+        ],
+        "title": "ShiftRequestCreate",
+        "description": "Payload to file a program shift request."
+      },
+      "ShiftRequestDecision": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "RELEASE",
+              "ACCEPT",
+              "APPLY",
+              "REJECT"
+            ],
+            "title": "Decision"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "ShiftRequestDecision",
+        "description": "Payload to record a release, acceptance, application, or rejection."
+      },
+      "ShiftRequestRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requestid"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "studentNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentnumber"
+          },
+          "studentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentname"
+          },
+          "currentProgramId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Currentprogramid"
+          },
+          "currentProgramCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentprogramcode"
+          },
+          "currentProgramName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentprogramname"
+          },
+          "currentDepartment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentdepartment"
+          },
+          "currentCollege": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentcollege"
+          },
+          "targetProgramId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Targetprogramid"
+          },
+          "targetProgramCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetprogramcode"
+          },
+          "targetProgramName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetprogramname"
+          },
+          "targetDepartment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetdepartment"
+          },
+          "targetCollege": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetcollege"
+          },
+          "previousCurriculumId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previouscurriculumid"
+          },
+          "targetCurriculumId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetcurriculumid"
+          },
+          "effectiveTermId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effectivetermid"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "releasedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Releasedby"
+          },
+          "releasedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Releasedat"
+          },
+          "releaseRemarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Releaseremarks"
+          },
+          "acceptedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptedby"
+          },
+          "acceptedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptedat"
+          },
+          "acceptanceRemarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptanceremarks"
+          },
+          "appliedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appliedby"
+          },
+          "appliedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appliedat"
+          },
+          "applyRemarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applyremarks"
+          },
+          "rejectedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectedby"
+          },
+          "rejectedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectedat"
+          },
+          "rejectedStep": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectedstep"
+          },
+          "rejectionRemarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectionremarks"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "requestId",
+          "studentId",
+          "currentProgramId",
+          "targetProgramId",
+          "reason",
+          "state",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ShiftRequestRead",
+        "description": "Canonical representation of a student shift request."
       },
       "SignInAttemptRead": {
         "properties": {

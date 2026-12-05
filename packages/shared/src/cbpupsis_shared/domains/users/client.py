@@ -79,6 +79,7 @@ __all__ = [
     "stage_replace_avatar",
     "stage_update_emergency_contact",
     "stage_update_faculty_profile",
+    "stage_update_student_program",
     "stage_update_user_profile",
     "user_exists",
 ]
@@ -339,4 +340,19 @@ async def bind_students_for_curriculum_version(
         program_id=program_id,
         curriculum_id=curriculum_id,
         effective_admission_year=effective_admission_year,
+    )
+
+
+async def stage_update_student_program(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    program_id: uuid.UUID,
+    curriculum_id: uuid.UUID | None,
+) -> tuple[uuid.UUID, uuid.UUID | None, StudentProfileRead]:
+    return await service.stage_update_student_program(
+        db,
+        user_id,
+        program_id=program_id,
+        curriculum_id=curriculum_id,
     )

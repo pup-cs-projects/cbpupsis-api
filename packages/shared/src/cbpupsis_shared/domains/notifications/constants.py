@@ -112,6 +112,9 @@ NOTIFICATION_TYPES: dict[str, NotificationTypeSpec] = {
     "grading.inc_expired": NotificationTypeSpec(
         default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
     ),
+    "form.shift_request_decided": NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
+    ),
 }
 
 #: The outbox event names this domain handles. Registered by subscribers.py, and
