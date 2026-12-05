@@ -290,6 +290,16 @@ class Settings(BaseSettings):
     #: Days after submission before an uncompleted INC expires into 5.00.
     inc_completion_days: int = Field(default=365, ge=1)
 
+    # --- Academic standing ---
+    #: Inclusive deficiency percentage upper bounds for each standing tier.
+    standing_warning_1_max_deficiency: Decimal = Field(default=Decimal("15.00"))
+    standing_warning_2_max_deficiency: Decimal = Field(default=Decimal("30.00"))
+    standing_probation_max_deficiency: Decimal = Field(default=Decimal("50.00"))
+    standing_college_dropping_max_deficiency: Decimal = Field(default=Decimal("75.00"))
+    standing_probation_escalation_deficiency: Decimal = Field(default=Decimal("50.00"))
+    standing_unit_reduction_warning_2: int = Field(default=3, ge=0)
+    standing_unit_reduction_probation: int = Field(default=6, ge=0)
+
     @property
     def email_enabled(self) -> bool:
         """Whether real mail is sent through Resend.

@@ -37,6 +37,9 @@ from cbpupsis_api_student.domains.student_grades.router import router as grades_
 from cbpupsis_api_student.domains.student_profile.router import (
     router as student_profile_router,
 )
+from cbpupsis_api_student.domains.student_standing.router import (
+    router as student_standing_router,
+)
 from cbpupsis_shared.application import RouterMount
 from cbpupsis_shared.routes import COMMON_MOUNTS
 
@@ -67,6 +70,7 @@ MOUNTS: tuple[RouterMount, ...] = (
     STUDENT_DASHBOARD,
     ITEMS,
     GRADES,
+    RouterMount(student_standing_router, "/student", "student-standing"),
     ENROLLMENT,
     SCHEDULE,
     GOOGLE_CALENDAR,

@@ -2098,6 +2098,223 @@
         ]
       }
     },
+    "/api/v1/student/standing": {
+      "get": {
+        "tags": [
+          "student-standing"
+        ],
+        "summary": "Get Standing",
+        "description": "Return the signed-in student's stored academic standing without recomputing.",
+        "operationId": "get_student_academic_standing",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "studentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Studentid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "ReadAcademicStanding permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when probing another student's standing."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/standing-appeals": {
+      "get": {
+        "tags": [
+          "student-standing"
+        ],
+        "summary": "List Standing Appeals",
+        "description": "List the signed-in student's standing appeals, newest first.",
+        "operationId": "list_student_standing_appeals",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StandingAppealRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Student Standing Appeals"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "ReadStandingAppeal permission is required."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "student-standing"
+        ],
+        "summary": "Create Standing Appeal",
+        "description": "File an appeal against a non-Good Standing evaluation.",
+        "operationId": "create_student_standing_appeal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStandingAppealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingAppealRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateStandingAppeal permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when term does not exist."
+          },
+          "409": {
+            "description": "ACAD_APPEAL_NOT_ALLOWED for Good Standing or Warning Level 1, or ACAD_APPEAL_ALREADY_OPEN when an open appeal already exists for the term."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/student/standing-appeals/{appealId}": {
+      "get": {
+        "tags": [
+          "student-standing"
+        ],
+        "summary": "Get Standing Appeal",
+        "description": "Return one standing appeal owned by the signed-in student.",
+        "operationId": "get_student_standing_appeal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Appealid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingAppealRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "ReadStandingAppeal permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or owned by another student."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/student/enrollment/waiver": {
       "get": {
         "tags": [
@@ -6052,6 +6269,163 @@
           },
           "422": {
             "description": "DECISION_REMARKS_REQUIRED when rejecting without remarks."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/standing-appeals": {
+      "get": {
+        "tags": [
+          "admin-standing-appeals"
+        ],
+        "summary": "List Standing Appeals",
+        "description": "List standing appeals scoped to Chair dept, Dean college, or all (Registrar).",
+        "operationId": "list_admin_standing_appeals",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StandingAppealRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Admin Standing Appeals"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An admin session is required."
+          },
+          "403": {
+            "description": "ReadStandingAppeal permission is required."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/standing-appeals/{appealId}": {
+      "get": {
+        "tags": [
+          "admin-standing-appeals"
+        ],
+        "summary": "Get Standing Appeal",
+        "description": "Read one in-scope standing appeal (anti-probing 404 outside scope).",
+        "operationId": "get_admin_standing_appeal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Appealid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingAppealRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An admin session is required."
+          },
+          "403": {
+            "description": "ReadStandingAppeal permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside caller scope."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin-standing-appeals"
+        ],
+        "summary": "Decide Standing Appeal",
+        "description": "Grant or deny an in-scope standing appeal as a College Dean.",
+        "operationId": "decide_admin_standing_appeal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Appealid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideStandingAppealRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingAppealRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An admin session is required."
+          },
+          "403": {
+            "description": "DecideStandingAppeal permission (College Dean) required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside Dean's college."
+          },
+          "409": {
+            "description": "REQUEST_ALREADY_DECIDED when already decided."
+          },
+          "422": {
+            "description": "DECISION_REMARKS_REQUIRED when remarks are empty."
           }
         }
       }
@@ -11848,6 +12222,65 @@
           "remarks": "Completed final project"
         }
       },
+      "CreateStandingAppealRequest": {
+        "properties": {
+          "term": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Term",
+            "description": "Academic term UUID or '<academicYear>-<semester>' label."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "supportingDocUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supportingdocurl"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "term",
+          "reason"
+        ],
+        "title": "CreateStandingAppealRequest",
+        "description": "Student standing appeal submission body.",
+        "example": {
+          "reason": "Medical absence during finals week with supporting records.",
+          "term": "2025-2026-First Semester"
+        }
+      },
       "CurrentEnrollmentRead": {
         "properties": {
           "enrollmentId": {
@@ -12092,6 +12525,37 @@
         ],
         "title": "CurriculumVersionRead",
         "description": "Published curriculum version returned by the admin catalog API."
+      },
+      "DecideStandingAppealRequest": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "GRANT",
+              "DENY"
+            ],
+            "title": "Decision"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "DecideStandingAppealRequest",
+        "description": "College Dean decision payload on a standing appeal."
       },
       "DeleteAccountRequest": {
         "properties": {
@@ -16983,6 +17447,231 @@
         ],
         "title": "SignInAttemptRead",
         "description": "One recorded sign-in attempt from any role's sign-in flow."
+      },
+      "StandingAppealRead": {
+        "properties": {
+          "appealId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Appealid"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "academicTermId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Academictermid"
+          },
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "currentStanding": {
+            "type": "string",
+            "title": "Currentstanding"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING_REVIEW",
+              "GRANTED",
+              "DENIED"
+            ],
+            "title": "State"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "reviewedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewedby"
+          },
+          "resolvedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolvedat"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "studentNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentnumber"
+          },
+          "studentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentname"
+          },
+          "programCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Programcode"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "college": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "College"
+          }
+        },
+        "type": "object",
+        "required": [
+          "appealId",
+          "studentId",
+          "academicTermId",
+          "term",
+          "currentStanding",
+          "reason",
+          "state",
+          "createdAt"
+        ],
+        "title": "StandingAppealRead",
+        "description": "Standing appeal representation for student and admin views."
+      },
+      "StandingRead": {
+        "properties": {
+          "standing": {
+            "type": "string",
+            "title": "Standing"
+          },
+          "unitReduction": {
+            "type": "integer",
+            "title": "Unitreduction"
+          },
+          "deficiencyPercentage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deficiencypercentage"
+          },
+          "computedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computedat"
+          },
+          "consequence": {
+            "type": "string",
+            "title": "Consequence"
+          },
+          "appealAvailable": {
+            "type": "boolean",
+            "title": "Appealavailable",
+            "description": "True when the standing is restricting (Warning Level 2 or worse), no appeal for its term is open, and none was granted.",
+            "default": false
+          },
+          "academicTermId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Academictermid"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          }
+        },
+        "type": "object",
+        "required": [
+          "standing",
+          "unitReduction",
+          "consequence"
+        ],
+        "title": "StandingRead",
+        "description": "Stored academic standing response returned to the signed-in student."
       },
       "StudentDashboardData": {
         "properties": {

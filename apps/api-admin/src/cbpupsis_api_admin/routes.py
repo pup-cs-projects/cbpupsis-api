@@ -39,6 +39,9 @@ from cbpupsis_api_admin.domains.incomplete_completions.router import (
 from cbpupsis_api_admin.domains.overload_requests.router import (
     router as overload_requests_router,
 )
+from cbpupsis_api_admin.domains.standing_appeals.router import (
+    router as standing_appeals_router,
+)
 from cbpupsis_api_admin.domains.superadmin_ops.router import (
     router as superadmin_ops_router,
 )
@@ -87,6 +90,11 @@ MOUNTS: tuple[RouterMount, ...] = (
         incomplete_completions_router,
         "/admin/incomplete-completions",
         "admin-incomplete-completions",
+    ),
+    RouterMount(
+        standing_appeals_router,
+        "/admin/standing-appeals",
+        "admin-standing-appeals",
     ),
     IAM,
     AUDIT,
