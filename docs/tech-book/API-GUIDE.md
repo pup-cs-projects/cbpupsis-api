@@ -795,6 +795,74 @@ fall back to the console backend.
 **Sending never fails a request.** A user who registered but whose email bounced
 must still exist, so `send_email` logs the failure and returns `False`.
 
+#### Resend as a personal information processor (RA 10173)
+
+Resend handles personal information on the university's behalf, so under RA 10173
+(BR-AUTH-007) it is a personal information processor and CBPUPSIS stays the
+controller. Resend's own data processing agreement says the same: "Company is a
+processor" acting on "documented instructions provided by Customer" (DPA sections
+2.1 and 2.2). Resend is an independent controller only for our account and usage
+data (DPA section 9), not for the mail we send.
+
+| Item | What applies | Source |
+|---|---|---|
+| Data it receives | Per message: the sender (`EMAIL_FROM`), one recipient address, the subject, and the plain-text body (`ResendEmailSender.send` posts `from`, `to`, `subject`, `text` and nothing else). Bodies are the templates in `cbpupsis_core/emails/templates.py` and the notification texts in `cbpupsis_shared/domains/notifications/templates.py`; they carry verification and reset links and the one-time temporary password. | `packages/core/src/cbpupsis_core/emails/sender.py` |
+| Where it stores it | In the United States: "Resend stores customer data in the United States, including message content, delivery logs, webhook payloads, and account records." Hosting is Amazon Web Services (USA), listed as a subprocessor; no AWS region is published. The sending region a domain is set to "does not control where data is stored." | <https://resend.com/security/gdpr.md>, <https://resend.com/legal/subprocessors> |
+| How long it keeps it | Email and log data: 30 days on the Free, Pro, and Scale plans ("Flexible" on Enterprise). After the account is closed, customer data is deleted within 90 days. There is no API to delete one email; Resend removes specific emails on request. Which plan CBPUPSIS is on is to confirm in the Resend dashboard (the 30 days holds for every plan below Enterprise). | <https://resend.com/pricing>, <https://resend.com/security/gdpr.md>, DPA Exhibit A |
+| Data processing agreement | Resend DPA, updated 2025-12-31. Covers transfers out of the EU with the Standard Contractual Clauses (section 6) and the EU-U.S. Data Privacy Framework (section 11), and gives at least 14 days' notice before a subprocessor change (section 4.2). | <https://resend.com/legal/dpa> |
+
+Because the data leaves the Philippines, the cross-border transfer is the
+university's accountability under RA 10173 section 21; the DPA above is the
+contract that keeps Resend bound to our instructions. Pages read 2026-12-05.
+
+**Sending domain: DKIM, SPF, and DMARC.** `EMAIL_FROM` is not set in this
+repository or in the committed Terraform (`cbpupsis-infra` passes `var.email_from`
+through, and neither `staging/terraform.tfvars` nor `prod/terraform.tfvars` sets it).
+The domain used in every example, `cbpupsis.org`, is hosted on Route 53 and already
+carries Resend's records. Checked 2026-12-05 against Google's resolver:
+
+```bash
+nslookup -type=TXT resend._domainkey.cbpupsis.org 8.8.8.8   # DKIM
+nslookup -type=TXT send.cbpupsis.org 8.8.8.8                # SPF (Resend's return-path subdomain)
+nslookup -type=MX  send.cbpupsis.org 8.8.8.8                # bounce MX for the return path
+nslookup -type=TXT _dmarc.cbpupsis.org 8.8.8.8              # DMARC
+```
+
+| Record | Result |
+|---|---|
+| DKIM `resend._domainkey.cbpupsis.org` | Present: `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDJ8VHT4SSgg+TC...` (an RSA public key) |
+| SPF `send.cbpupsis.org` | Present: CNAME to `send.forge.rmta.net`, which answers `v=spf1 ip4:52.3.252.119 ip4:44.222.39.36 ip4:199.249.231.0/24 ~all` |
+| MX `send.cbpupsis.org` | Present: `10 feedback.forge.rmta.net` |
+| DMARC `_dmarc.cbpupsis.org` | Present: `v=DMARC1; p=none;` |
+
+Remaining items: DMARC is in monitoring mode only (`p=none`, no `rua` report
+address), so a forged `cbpupsis.org` message is still delivered; move it to
+`p=quarantine` with a `rua` mailbox once reports show only Resend sending. And set
+`email_from` in the staging and production `terraform.tfvars` on this domain, or
+Resend is never used.
+
+**What goes out by email.** Checked with:
+
+```bash
+git grep -n -i -E "grade|balance|birth|gwa|amount|tuition|peso" -- \
+  packages/core/src/cbpupsis_core/emails/templates.py \
+  packages/shared/src/cbpupsis_shared/domains/notifications/templates.py
+git grep -n "5\.00" -- packages/shared/src/cbpupsis_shared/domains/notifications/templates.py
+```
+
+The first command matches the word "grade" or "balance" in a body; the second
+catches a mark written as a number. Results on `dev`, 2026-12-05:
+
+| Data | Result |
+|---|---|
+| Birthdate | None. |
+| Balance | None. `billing.account_overdue` (email and in-app) says only that the account "has an overdue balance" and sends the student to the portal for the amount. |
+| Grade | None. `grading.inc_completion_decided` and `grading.inc_expired` used to name the mark ("endorsed with final grade 1.25", "converted to 5.00"). Both now say only that the Incomplete was decided or expired and send the student to the portal for the grade. `grading.grades_finalized` names the course and section only. |
+
+A test in `tests/domains/notifications/test_no_sensitive_email_bodies.py` renders
+every notification type with grade, balance, and birthdate values in its payload
+and fails if any of them shows up in a body.
+
 ## Authorization
 
 An AWS-IAM-shaped RBAC that lives in your database:
