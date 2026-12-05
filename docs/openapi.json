@@ -878,7 +878,7 @@
           "student-profile"
         ],
         "summary": "Upload Student Avatar",
-        "description": "Upload a JPEG or PNG profile picture after magic-byte and malware checks.\n\nReturns 413 FILE_TOO_LARGE if file exceeds 5 MB.\nReturns 415 UNSUPPORTED_MEDIA_TYPE if content is not JPEG/PNG or is malicious.\nOn success, returns the avatar URL and a confirmation message.",
+        "description": "Upload a JPEG or PNG profile picture after validation and re-encoding.\n\nReturns 413 FILE_TOO_LARGE if file exceeds 2 MB.\nReturns 415 UNSUPPORTED_MEDIA_TYPE if content is not a valid JPEG/PNG or is unsafe.\nOn success, returns the avatar URL and a confirmation message.",
         "operationId": "upload_student_avatar",
         "requestBody": {
           "content": {
@@ -10489,7 +10489,7 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "JPEG or PNG profile picture up to 5 MB"
+            "description": "JPEG or PNG profile picture up to 2 MB"
           }
         },
         "type": "object",

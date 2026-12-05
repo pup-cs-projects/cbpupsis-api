@@ -9,6 +9,7 @@ from __future__ import annotations
 from cbpupsis_api_student.domains.student_profile.service.avatar import (
     get_avatar_bytes,
     inspect_image_content_type,
+    reencode_avatar,
     scan_avatar_bytes,
     upload_avatar,
 )
@@ -32,6 +33,7 @@ __all__ = [
     "get_profile",
     "inspect_image_content_type",
     "list_emergency_contacts",
+    "reencode_avatar",
     "scan_avatar_bytes",
     "update_emergency_contact",
     "update_profile",

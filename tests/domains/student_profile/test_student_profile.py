@@ -6,14 +6,20 @@ import logging
 import uuid
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
 from unittest.mock import patch
 
 import pytest
 from httpx import AsyncClient
+from PIL import ExifTags, Image, PngImagePlugin
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_api_student.domains.student_profile import service as profile_service
+from cbpupsis_api_student.domains.student_profile.constants import (
+    AVATAR_MAX_BYTES,
+    AVATAR_MAX_PIXELS,
+)
 from cbpupsis_database.models.audit import AuditEntry
 from cbpupsis_database.models.curriculum import Curriculum, Program
 from cbpupsis_database.models.users import (
@@ -36,19 +42,54 @@ STUDENT_NUMBER_2 = "2021-00789-MN-0"
 BIRTHDATE_1 = date(2003, 5, 14)
 BIRTHDATE_2 = date(2004, 8, 22)
 
-#: Minimal valid JPEG (SOI + APP0 JFIF header + EOI).
+#: Header-only JPEG bytes (SOI + APP0 JFIF header + EOI; not decodable).
 VALID_JPEG_HEADER = (
     b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
 )
 VALID_JPEG_FOOTER = b"\xff\xd9"
 
-#: Minimal valid PNG signature + IHDR chunk.
-VALID_PNG_BYTES = (
+#: Header-only PNG bytes (signature + IHDR + IEND, no IDAT; not decodable).
+UNDECODABLE_PNG_BYTES = (
     b"\x89PNG\r\n\x1a\n"
     b"\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
     b"\x08\x02\x00\x00\x00\x90wS\xde"
     b"\x00\x00\x00\x00IEND\xaeB`\x82"
 )
+
+
+def _make_jpeg(
+    size: tuple[int, int] = (32, 24),
+    color: tuple[int, int, int] = (128, 32, 32),
+    *,
+    exif: bytes | None = None,
+    comment: bytes | None = None,
+) -> bytes:
+    buf = BytesIO()
+    save_kwargs: dict[str, object] = {"format": "JPEG", "quality": 85}
+    if exif is not None:
+        save_kwargs["exif"] = exif
+    if comment is not None:
+        save_kwargs["comment"] = comment
+    Image.new("RGB", size, color).save(buf, **save_kwargs)
+    return buf.getvalue()
+
+
+def _make_png(
+    size: tuple[int, int] = (32, 24),
+    color: tuple[int, int, int, int] = (32, 64, 128, 255),
+    *,
+    mode: str = "RGBA",
+    pnginfo: PngImagePlugin.PngInfo | None = None,
+) -> bytes:
+    buf = BytesIO()
+    save_kwargs: dict[str, object] = {"format": "PNG"}
+    if pnginfo is not None:
+        save_kwargs["pnginfo"] = pnginfo
+    Image.new(mode, size, color).save(buf, **save_kwargs)
+    return buf.getvalue()
+
+
+VALID_PNG_BYTES = _make_png()
 
 
 async def _seed_student(
@@ -454,49 +495,105 @@ class TestEmergencyContactsLifecycle:
 
 
 class TestAvatarUploadAndContentInspection:
-    async def test_ac_102_6_valid_1mb_jpeg_accepted_and_served(
+    def test_avatar_max_bytes_is_two_megabytes(self) -> None:
+        """Issue #174: AVATAR_MAX_BYTES is strictly 2 * 1024 * 1024."""
+        assert AVATAR_MAX_BYTES == 2 * 1024 * 1024
+
+    async def test_ac_102_6_valid_jpeg_accepted_reencoded_and_served(
         self, client: AsyncClient, student_one: dict[str, object]
     ) -> None:
-        """AC-102.6: POST a 1 MB JPEG to /students/me/profile/picture returns
-        201 Created and the returned URL serves the image."""
+        """AC-STU-002.6: POST a valid JPEG returns 201 Created and the returned
+        URL serves the re-encoded JPEG."""
         headers = await _student_headers(client, student_one)
-        padding_len = 1024 * 1024 - len(VALID_JPEG_HEADER) - len(VALID_JPEG_FOOTER)
-        one_mb_jpeg = VALID_JPEG_HEADER + (b"\x00" * padding_len) + VALID_JPEG_FOOTER
+        raw_jpeg = _make_jpeg(size=(64, 48), color=(120, 40, 20))
         res = await client.post(
             AVATAR,
             headers=headers,
-            files={"file": ("avatar.jpg", one_mb_jpeg, "image/jpeg")},
+            files={"file": ("avatar.jpg", raw_jpeg, "image/jpeg")},
         )
         assert res.status_code == 201, res.text
         body = res.json()
         assert body["contentType"] == "image/jpeg"
-        assert body["sizeBytes"] == len(one_mb_jpeg)
         assert body["message"] == "Profile picture uploaded successfully."
 
         served = await client.get(body["avatarUrl"], headers=headers)
         assert served.status_code == 200
         assert served.headers["content-type"] == "image/jpeg"
         assert served.headers["x-content-type-options"] == "nosniff"
-        assert served.content == one_mb_jpeg
+        assert body["sizeBytes"] == len(served.content)
+
+        with Image.open(BytesIO(served.content)) as decoded:
+            assert decoded.format == "JPEG"
+            assert decoded.size == (64, 48)
 
         profile_res = await client.get(PROFILE, headers=headers)
         assert profile_res.json()["avatarUrl"] == body["avatarUrl"]
 
-    async def test_ac_102_7_12mb_file_refused_with_413_and_pdf_with_415(
-        self, client: AsyncClient, student_one: dict[str, object]
+    async def test_ac_stu_002_6_exact_2mb_accepted_and_one_byte_over_refused(
+        self, client: AsyncClient, student_one: dict[str, object], db: AsyncSession
     ) -> None:
-        """AC-102.7: POST a 12 MB file returns 413 FILE_TOO_LARGE, and a PDF
-        returns 415 UNSUPPORTED_MEDIA_TYPE, with nothing stored."""
+        """AC-STU-002.6 / AC-STU-002.7: exactly 2 MB is accepted; 2 MB + 1 byte
+        is refused with 413 FILE_TOO_LARGE naming allowed types and limit."""
         headers = await _student_headers(client, student_one)
 
-        twelve_mb = VALID_JPEG_HEADER + (b"\x00" * (12 * 1024 * 1024))
+        over_limit = VALID_PNG_BYTES + (
+            b"\x00" * (AVATAR_MAX_BYTES + 1 - len(VALID_PNG_BYTES))
+        )
+        assert len(over_limit) == AVATAR_MAX_BYTES + 1
         oversize_res = await client.post(
             AVATAR,
             headers=headers,
-            files={"file": ("huge.jpg", twelve_mb, "image/jpeg")},
+            files={"file": ("too_big.png", over_limit, "image/png")},
+        )
+        assert oversize_res.status_code == 413, oversize_res.text
+        err = oversize_res.json()
+        assert err["code"] == "FILE_TOO_LARGE"
+        assert err["maxBytes"] == 2 * 1024 * 1024
+        assert err["acceptedFormats"] == ["image/jpeg", "image/png"]
+        assert err["details"] == {
+            "maxBytes": 2 * 1024 * 1024,
+            "acceptedFormats": ["image/jpeg", "image/png"],
+        }
+
+        stored = (
+            await db.scalars(
+                select(UserAvatar).where(UserAvatar.user_id == student_one["user_id"])
+            )
+        ).all()
+        assert stored == []
+
+        exact_limit = VALID_PNG_BYTES + (
+            b"\x00" * (AVATAR_MAX_BYTES - len(VALID_PNG_BYTES))
+        )
+        assert len(exact_limit) == AVATAR_MAX_BYTES
+        ok_res = await client.post(
+            AVATAR,
+            headers=headers,
+            files={"file": ("exact.png", exact_limit, "image/png")},
+        )
+        assert ok_res.status_code == 201, ok_res.text
+        assert ok_res.json()["contentType"] == "image/png"
+        # Re-encoding drops the padding bytes after IEND.
+        assert ok_res.json()["sizeBytes"] < AVATAR_MAX_BYTES
+
+    async def test_ac_102_7_oversized_file_refused_with_413_and_non_image_with_415(
+        self, client: AsyncClient, student_one: dict[str, object]
+    ) -> None:
+        """AC-STU-002.7: POST an oversized file returns 413 FILE_TOO_LARGE, and
+        non-JPEG/PNG content (PDF, GIF renamed .png) returns 415
+        UNSUPPORTED_MEDIA_TYPE, with nothing stored."""
+        headers = await _student_headers(client, student_one)
+
+        three_mb = VALID_JPEG_HEADER + (b"\x00" * (3 * 1024 * 1024))
+        oversize_res = await client.post(
+            AVATAR,
+            headers=headers,
+            files={"file": ("huge.jpg", three_mb, "image/jpeg")},
         )
         assert oversize_res.status_code == 413, oversize_res.text
         assert oversize_res.json()["code"] == "FILE_TOO_LARGE"
+        assert oversize_res.json()["maxBytes"] == 2 * 1024 * 1024
+        assert oversize_res.json()["acceptedFormats"] == ["image/jpeg", "image/png"]
 
         pdf_bytes = b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF"
         pdf_res = await client.post(
@@ -507,8 +604,224 @@ class TestAvatarUploadAndContentInspection:
         assert pdf_res.status_code == 415, pdf_res.text
         assert pdf_res.json()["code"] == "UNSUPPORTED_MEDIA_TYPE"
 
+        gif_buf = BytesIO()
+        Image.new("RGB", (8, 8), (0, 255, 0)).save(gif_buf, format="GIF")
+        gif_res = await client.post(
+            AVATAR,
+            headers=headers,
+            files={"file": ("disguised.png", gif_buf.getvalue(), "image/png")},
+        )
+        assert gif_res.status_code == 415, gif_res.text
+        assert gif_res.json()["code"] == "UNSUPPORTED_MEDIA_TYPE"
+
         profile_res = await client.get(PROFILE, headers=headers)
         assert profile_res.json()["avatarUrl"] is None
+
+    async def test_ac_stu_002_6_content_type_uses_file_bytes_not_filename_or_header(
+        self, client: AsyncClient, student_one: dict[str, object]
+    ) -> None:
+        """AC-STU-002.6: a real PNG uploaded with a .txt filename and text/plain
+        MIME type is accepted and stored as image/png."""
+        headers = await _student_headers(client, student_one)
+        res = await client.post(
+            AVATAR,
+            headers=headers,
+            files={"file": ("not_an_image.txt", VALID_PNG_BYTES, "text/plain")},
+        )
+        assert res.status_code == 201, res.text
+        body = res.json()
+        assert body["contentType"] == "image/png"
+
+        served = await client.get(body["avatarUrl"], headers=headers)
+        assert served.status_code == 200
+        assert served.headers["content-type"] == "image/png"
+        with Image.open(BytesIO(served.content)) as decoded:
+            assert decoded.format == "PNG"
+
+    @pytest.mark.parametrize(
+        ("filename", "declared_type", "payload"),
+        [
+            (
+                "header_only.jpg",
+                "image/jpeg",
+                VALID_JPEG_HEADER + VALID_JPEG_FOOTER,
+            ),
+            (
+                "truncated.jpg",
+                "image/jpeg",
+                _make_jpeg(size=(64, 64))[:40],
+            ),
+            (
+                "missing_idat.png",
+                "image/png",
+                UNDECODABLE_PNG_BYTES,
+            ),
+            (
+                "truncated.png",
+                "image/png",
+                VALID_PNG_BYTES[:36],
+            ),
+            (
+                "empty.png",
+                "image/png",
+                b"",
+            ),
+        ],
+    )
+    async def test_ac_stu_002_7_undecodable_image_refused_with_415_and_not_saved(
+        self,
+        client: AsyncClient,
+        student_one: dict[str, object],
+        db: AsyncSession,
+        filename: str,
+        declared_type: str,
+        payload: bytes,
+    ) -> None:
+        """AC-STU-002.7: files claiming JPEG or PNG headers that cannot be
+        decoded return 415 UNSUPPORTED_MEDIA_TYPE and save nothing."""
+        headers = await _student_headers(client, student_one)
+        res = await client.post(
+            AVATAR,
+            headers=headers,
+            files={"file": (filename, payload, declared_type)},
+        )
+        assert res.status_code == 415, res.text
+        assert res.json()["code"] == "UNSUPPORTED_MEDIA_TYPE"
+
+        rows = (
+            await db.scalars(
+                select(UserAvatar).where(UserAvatar.user_id == student_one["user_id"])
+            )
+        ).all()
+        assert rows == []
+        profile_res = await client.get(PROFILE, headers=headers)
+        assert profile_res.json()["avatarUrl"] is None
+
+    async def test_ac_stu_002_7_decompression_bomb_refused_with_415_and_nothing_saved(
+        self,
+        client: AsyncClient,
+        student_one: dict[str, object],
+        db: AsyncSession,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """AC-STU-002.7: an image exceeding AVATAR_MAX_PIXELS is refused with
+        415 UNSUPPORTED_MEDIA_TYPE before decoding, and nothing is saved."""
+        headers = await _student_headers(client, student_one)
+        big_png = _make_png(size=(64, 64))
+        monkeypatch.setattr(
+            "cbpupsis_api_student.domains.student_profile.service.avatar.AVATAR_MAX_PIXELS",
+            100,
+        )
+        assert AVATAR_MAX_PIXELS == 24_000_000
+
+        res = await client.post(
+            AVATAR,
+            headers=headers,
+            files={"file": ("bomb.png", big_png, "image/png")},
+        )
+        assert res.status_code == 415, res.text
+        assert res.json()["code"] == "UNSUPPORTED_MEDIA_TYPE"
+
+        rows = (
+            await db.scalars(
+                select(UserAvatar).where(UserAvatar.user_id == student_one["user_id"])
+            )
+        ).all()
+        assert rows == []
+
+    async def test_ac_stu_002_6_png_bytes_appended_after_iend_are_stripped(
+        self, client: AsyncClient, student_one: dict[str, object], db: AsyncSession
+    ) -> None:
+        """AC-STU-002.6: a PNG with bytes appended after IEND and extra text
+        chunks is re-encoded so neither the trailing bytes nor metadata exist
+        in the stored or served image."""
+        headers = await _student_headers(client, student_one)
+        trailing_secret = b"HIDDEN_PAYLOAD_AFTER_IEND_987654321"
+        chunk_secret = "hidden-png-text-metadata"
+        meta = PngImagePlugin.PngInfo()
+        meta.add_text("Comment", chunk_secret)
+        dirty_png = _make_png(size=(24, 24), pnginfo=meta) + trailing_secret
+        assert trailing_secret in dirty_png
+        assert chunk_secret.encode() in dirty_png
+
+        res = await client.post(
+            AVATAR,
+            headers=headers,
+            files={"file": ("trailing.png", dirty_png, "image/png")},
+        )
+        assert res.status_code == 201, res.text
+        body = res.json()
+        assert body["contentType"] == "image/png"
+
+        row = await db.scalar(
+            select(UserAvatar).where(UserAvatar.user_id == student_one["user_id"])
+        )
+        assert row is not None
+        assert trailing_secret not in row.content
+        assert chunk_secret.encode() not in row.content
+        assert row.content.endswith(b"\x00\x00\x00\x00IEND\xaeB`\x82")
+
+        served = await client.get(body["avatarUrl"], headers=headers)
+        assert served.status_code == 200
+        assert served.content == row.content
+        assert trailing_secret not in served.content
+        with Image.open(BytesIO(served.content)) as decoded:
+            assert decoded.format == "PNG"
+            assert decoded.size == (24, 24)
+            assert "Comment" not in decoded.info
+
+    async def test_ac_stu_002_6_jpeg_exif_gps_and_comment_are_stripped(
+        self, client: AsyncClient, student_one: dict[str, object], db: AsyncSession
+    ) -> None:
+        """AC-STU-002.6: a JPEG with EXIF GPS data, orientation, camera make,
+        and a comment is re-encoded so the stored and served image has no EXIF
+        and no comment, while honoring the EXIF orientation."""
+        headers = await _student_headers(client, student_one)
+        base = Image.new("RGB", (32, 16), (180, 90, 45))
+        exif = base.getexif()
+        exif[0x010F] = "SecretCameraMake"
+        exif[0x0112] = 6  # Rotate 90 CW -> 16x32 after transpose
+        exif[ExifTags.IFD.GPSInfo] = {
+            1: "N",
+            2: (14.0, 35.0, 50.0),
+            3: "E",
+            4: (121.0, 0.0, 36.0),
+        }
+        comment_bytes = b"hidden-jpeg-comment-payload"
+        buf = BytesIO()
+        base.save(buf, format="JPEG", exif=exif.tobytes(), comment=comment_bytes)
+        dirty_jpeg = buf.getvalue()
+        assert b"SecretCameraMake" in dirty_jpeg
+        assert comment_bytes in dirty_jpeg
+
+        res = await client.post(
+            AVATAR,
+            headers=headers,
+            files={"file": ("gps_photo.jpg", dirty_jpeg, "image/jpeg")},
+        )
+        assert res.status_code == 201, res.text
+        body = res.json()
+        assert body["contentType"] == "image/jpeg"
+
+        row = await db.scalar(
+            select(UserAvatar).where(UserAvatar.user_id == student_one["user_id"])
+        )
+        assert row is not None
+        assert b"SecretCameraMake" not in row.content
+        assert comment_bytes not in row.content
+        assert b"Exif\x00\x00" not in row.content
+
+        with Image.open(BytesIO(row.content)) as decoded:
+            assert decoded.format == "JPEG"
+            assert decoded.size == (16, 32)
+            assert len(decoded.getexif()) == 0
+            assert decoded.getexif().get_ifd(ExifTags.IFD.GPSInfo) == {}
+            assert "exif" not in decoded.info
+            assert "comment" not in decoded.info
+
+        served = await client.get(body["avatarUrl"], headers=headers)
+        assert served.status_code == 200
+        assert served.content == row.content
 
     async def test_security_script_renamed_to_jpg_is_refused_on_content(
         self, client: AsyncClient, student_one: dict[str, object]
@@ -563,7 +876,11 @@ class TestAvatarStorage:
         ).all()
         assert len(rows) == 1
         assert second.json()["avatarUrl"].endswith(str(rows[0].id))
-        assert rows[0].content == VALID_PNG_BYTES
+        assert rows[0].content_type == "image/png"
+        assert len(rows[0].content) == second.json()["sizeBytes"]
+        with Image.open(BytesIO(rows[0].content)) as decoded:
+            assert decoded.format == "PNG"
+            assert decoded.size == (32, 24)
 
         stale = await client.get(first.json()["avatarUrl"], headers=headers)
         assert stale.status_code == 404

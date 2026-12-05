@@ -337,8 +337,8 @@ and counts toward the lockout without issuing a session.
 |---|---|---|---|---|
 | 403 | `PROFILE_FIELD_LOCKED` | One or more fields cannot be changed here. | `PATCH /student/profile` included one or more locked master fields (`firstName`, `lastName`, `middleName`, `birthdate`, `gender`, `civilStatus`, `studentId`, `program`, `catalogYear`, `yearLevel`, `enrollmentStatus`). Nothing is written. Extra field `details` (`lockedFields`, `petitionRoute`). | `student_profile/exceptions.py` |
 | 422 | `VALIDATION_ERROR` | Validation failed for ... | `PATCH /student/profile` or an emergency-contact write supplied an invalid email address or a phone number outside the Philippine mobile format (`+639XXXXXXXXX` or `09XXXXXXXXX`). Nothing is written. Extra fields `fields`, `errors`, `details`. | `student_profile/exceptions.py` |
-| 413 | `FILE_TOO_LARGE` | File exceeds the 5 MB limit. Upload a JPEG or PNG image up to 5 MB. | `POST /student/profile/avatar` received a file larger than 5 megabytes. | `student_profile/exceptions.py` |
-| 415 | `UNSUPPORTED_MEDIA_TYPE` | Unsupported file format. Accepted formats are JPEG and PNG up to 5 MB. | `POST /student/profile/avatar` received content whose magic bytes or structure are not JPEG or PNG, or whose content failed the upload security scan. | `student_profile/exceptions.py` |
+| 413 | `FILE_TOO_LARGE` | File exceeds the 2 MB limit. Upload a JPEG or PNG image up to 2 MB. | `POST /student/profile/avatar` received a file larger than 2 megabytes. Extra fields `maxBytes`, `acceptedFormats`, and `details`. | `student_profile/exceptions.py` |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | Unsupported file format. Accepted formats are JPEG and PNG up to 2 MB. | `POST /student/profile/avatar` received content that is not a decodable JPEG or PNG, exceeds the pixel ceiling, or failed the upload security scan. Nothing is saved. | `student_profile/exceptions.py` |
 | 404 | `RESOURCE_NOT_FOUND` | Resource not found. | A profile or emergency contact requested by id does not exist or belongs to another student. | `auth/exceptions.py` (raised by `student_profile/service.py`) |
 
 ### audit

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from cbpupsis_api_student.domains.student_profile.constants import (
+    AVATAR_ACCEPTED_FORMATS,
     AVATAR_MAX_BYTES,
     PETITION_ROUTE,
 )
@@ -67,32 +68,44 @@ class ProfileValidationError(StudentProfileError, ValidationError):
 
 
 class AvatarFileTooLargeError(StudentProfileError):
-    """The uploaded profile picture exceeds 5 MB (HTTP 413, AC-102.7)."""
+    """The uploaded profile picture exceeds 2 MB (HTTP 413, AC-STU-002.7)."""
 
     status_code = 413
     code = "FILE_TOO_LARGE"
 
     def __init__(self) -> None:
+        accepted_formats = list(AVATAR_ACCEPTED_FORMATS)
+        details = {
+            "maxBytes": AVATAR_MAX_BYTES,
+            "acceptedFormats": accepted_formats,
+        }
         super().__init__(
-            "File exceeds the 5 MB limit. Upload a JPEG or PNG image up to 5 MB.",
+            "File exceeds the 2 MB limit. Upload a JPEG or PNG image up to 2 MB.",
             response_fields={
                 "maxBytes": AVATAR_MAX_BYTES,
-                "acceptedFormats": ["image/jpeg", "image/png"],
+                "acceptedFormats": accepted_formats,
+                "details": details,
             },
         )
 
 
 class AvatarUnsupportedMediaTypeError(StudentProfileError):
-    """The uploaded file content is not a valid JPEG or PNG (HTTP 415, AC-102.7)."""
+    """The uploaded file content is not a valid JPEG or PNG (HTTP 415, AC-STU-002.7)."""
 
     status_code = 415
     code = "UNSUPPORTED_MEDIA_TYPE"
 
     def __init__(self) -> None:
+        accepted_formats = list(AVATAR_ACCEPTED_FORMATS)
+        details = {
+            "acceptedFormats": accepted_formats,
+            "maxBytes": AVATAR_MAX_BYTES,
+        }
         super().__init__(
-            "Unsupported file format. Accepted formats are JPEG and PNG up to 5 MB.",
+            "Unsupported file format. Accepted formats are JPEG and PNG up to 2 MB.",
             response_fields={
-                "acceptedFormats": ["image/jpeg", "image/png"],
+                "acceptedFormats": accepted_formats,
                 "maxBytes": AVATAR_MAX_BYTES,
+                "details": details,
             },
         )

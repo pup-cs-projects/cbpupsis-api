@@ -83,14 +83,14 @@ async def update_student_profile(
 )
 async def upload_student_avatar(
     request: Request,
-    file: UploadFile = File(description="JPEG or PNG profile picture up to 5 MB"),
+    file: UploadFile = File(description="JPEG or PNG profile picture up to 2 MB"),
     user: CurrentUser = Depends(require_student_session),
     db: AsyncSession = Depends(get_db),
 ) -> AvatarUploadRead:
-    """Upload a JPEG or PNG profile picture after magic-byte and malware checks.
+    """Upload a JPEG or PNG profile picture after validation and re-encoding.
 
-    Returns 413 FILE_TOO_LARGE if file exceeds 5 MB.
-    Returns 415 UNSUPPORTED_MEDIA_TYPE if content is not JPEG/PNG or is malicious.
+    Returns 413 FILE_TOO_LARGE if file exceeds 2 MB.
+    Returns 415 UNSUPPORTED_MEDIA_TYPE if content is not a valid JPEG/PNG or is unsafe.
     On success, returns the avatar URL and a confirmation message.
     """
     content = await file.read(AVATAR_MAX_BYTES + 1)

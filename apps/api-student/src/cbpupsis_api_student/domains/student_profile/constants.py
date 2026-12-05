@@ -7,8 +7,17 @@ from zoneinfo import ZoneInfo
 
 PETITION_ROUTE = "/api/v1/student/petitions/record-correction"
 
-#: 5 MB upload ceiling (AC-102.6, AC-102.7).
-AVATAR_MAX_BYTES = 5 * 1024 * 1024
+#: 2 MB upload ceiling (AC-STU-002.6, AC-STU-002.7).
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+
+#: Accepted avatar media types determined from file content (AC-STU-002.6).
+AVATAR_ACCEPTED_FORMATS: tuple[str, ...] = ("image/jpeg", "image/png")
+
+#: Decompression-bomb pixel ceiling enforced before decoding uploaded avatars.
+AVATAR_MAX_PIXELS = 24_000_000
+
+#: Quality setting used when re-encoding accepted JPEG profile pictures.
+AVATAR_JPEG_QUALITY = 90
 
 #: Philippine mobile number shape: +639XXXXXXXXX or 09XXXXXXXXX (AC-102.4).
 PHILIPPINE_MOBILE_PATTERN = re.compile(r"^(?:\+639|09)\d{9}$")
