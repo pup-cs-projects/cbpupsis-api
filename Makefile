@@ -138,6 +138,9 @@ expire-incompletes:  ## Convert expired INC grades to 5.00 (daily scheduler job)
 backup-check:  ## Show whether backup storage and the restore target are configured
 	$(RUN_ADMIN) python -m cbpupsis_api_admin.backup_worker check
 
+recompute-standing:  ## Store term-close academic standing (term-close scheduler job; TERM_ID=<uuid> optional)
+	$(RUN_ADMIN) python -m scripts.recompute_standing $(if $(TERM_ID),--term-id $(TERM_ID),)
+
 worker:  ## Run the outbox worker in the foreground, for debugging
 	$(COMPOSE) run --rm worker
 

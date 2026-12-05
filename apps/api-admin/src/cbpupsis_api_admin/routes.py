@@ -27,6 +27,9 @@ from cbpupsis_api_admin.domains.admin_auth.router import (
 from cbpupsis_api_admin.domains.admin_catalog.router import (
     router as admin_catalog_router,
 )
+from cbpupsis_api_admin.domains.evaluation_results.router import (
+    router as evaluation_results_router,
+)
 from cbpupsis_api_admin.domains.fee_structures.router import (
     router as fee_structures_router,
 )
@@ -38,6 +41,9 @@ from cbpupsis_api_admin.domains.incomplete_completions.router import (
 )
 from cbpupsis_api_admin.domains.overload_requests.router import (
     router as overload_requests_router,
+)
+from cbpupsis_api_admin.domains.standing_appeals.router import (
+    router as standing_appeals_router,
 )
 from cbpupsis_api_admin.domains.superadmin_ops.router import (
     router as superadmin_ops_router,
@@ -88,6 +94,11 @@ MOUNTS: tuple[RouterMount, ...] = (
         "/admin/incomplete-completions",
         "admin-incomplete-completions",
     ),
+    RouterMount(
+        standing_appeals_router,
+        "/admin/standing-appeals",
+        "admin-standing-appeals",
+    ),
     IAM,
     AUDIT,
     # After COMMON_MOUNTS, so /users/me resolves before /users/{user_id}.
@@ -109,6 +120,11 @@ MOUNTS: tuple[RouterMount, ...] = (
     ADMIN_CATALOG,
     RouterMount(
         grade_corrections_router, "/admin/grade-corrections", "grade-corrections"
+    ),
+    RouterMount(
+        evaluation_results_router,
+        "/admin/evaluation-results",
+        "admin-evaluation-results",
     ),
 )
 

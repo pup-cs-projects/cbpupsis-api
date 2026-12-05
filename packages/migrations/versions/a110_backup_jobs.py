@@ -4,14 +4,14 @@ Expand only: four nullable or defaulted columns on ``system_backups`` and a new
 ``backup_job_runs`` table, so the previous release keeps working against it.
 
 Revision ID: a110_backup_jobs
-Revises: m103_corrections_profile
+Revises: h109_faculty_evaluations
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "a110_backup_jobs"
-down_revision = "m103_corrections_profile"
+down_revision = "h109_faculty_evaluations"
 branch_labels = None
 depends_on = None
 

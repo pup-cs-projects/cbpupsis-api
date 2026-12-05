@@ -13,6 +13,7 @@ tables public.
 from __future__ import annotations
 
 from cbpupsis_database.models import (
+    academic_standing,
     academics,
     announcements,
     audit,
@@ -35,6 +36,7 @@ from cbpupsis_database.models import (
 )
 
 __all__ = [
+    "academic_standing",
     "academics",
     "announcements",
     "audit",
