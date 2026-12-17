@@ -134,6 +134,9 @@ def register_exception_handlers(app: FastAPI) -> None:
         }
         if exc.code is not None:
             content["code"] = exc.code
+            # Read back by the request log line, so the Superadmin error log
+            # (US-ADM-003) can show and filter by the stable code.
+            request.state.error_code = exc.code
         content.update(exc.response_fields)
         return JSONResponse(
             status_code=exc.status_code,

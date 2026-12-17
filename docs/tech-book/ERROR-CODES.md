@@ -311,6 +311,17 @@ and counts toward the lockout without issuing a session.
 | 422 | `RESTORE_TARGET_FORBIDDEN` | RESTORE_DATABASE_URL must name an isolated database, never production | `POST .../restore-requests/approve` when `RESTORE_DATABASE_URL` is unset or names the same host and database as `DATABASE_URL` or `DIRECT_DATABASE_URL` (a Neon `-pooler` host counts as its direct host). Nothing runs and the request stays `pending` (US-ADM-001, AC-ADM-001.5). | `superadmin_ops/exceptions.py` |
 | 503 | `BACKUP_STORAGE_NOT_CONFIGURED` | BACKUP_BUCKET is not set; there is no backup storage | `POST .../restore-requests/approve` on an environment without `BACKUP_BUCKET`, after the same-actor and target checks pass. | `superadmin_ops/exceptions.py` |
 
+### monitoring (`/superadmin/monitoring`, admin app, US-ADM-003)
+
+| Status | Code | Message | When | Raised in |
+|---|---|---|---|---|
+| 503 | `SERVICE_UNAVAILABLE` | System health data is temporarily unavailable. Please retry shortly. | Any monitoring endpoint when CloudWatch cannot be reached, a Logs Insights query fails or runs past `MONITORING_QUERY_TIMEOUT_SECONDS`, or `MONITORING_LOG_GROUPS` / `MONITORING_ALARM_PREFIX` is unset. Never answered with empty or zero numbers. `Retry-After: 30`. | `monitoring/exceptions.py` |
+| 400 | `INVALID_INPUT` | 'from' must not be after 'to' | `GET /superadmin/monitoring/errors` with `from` later than `to`. Extra field `field: "from"`. | `monitoring/service.py` |
+| 400 | `INVALID_INPUT` | The date range may span at most 30 days | The error log window is wider than 30 days. `field: "from"`. | `monitoring/service.py` |
+| 400 | `INVALID_INPUT` | Unknown error code format | `code` is not letters, digits, and underscores (1 to 64). `field: "code"`. | `monitoring/service.py` |
+| 400 | `INVALID_INPUT` | Status must be an error status from 400 to 599 | `status` outside 400 to 599. `field: "status"`. | `monitoring/service.py` |
+| 400 | `INVALID_INPUT` | Only the newest 10000 errors can be paged | `offset + limit` above 10,000 (the Logs Insights row cap). `field: "offset"`. | `monitoring/service.py` |
+
 ### users
 
 | Status | Code | Message | When | Raised in |

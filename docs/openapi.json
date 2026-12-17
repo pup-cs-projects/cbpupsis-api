@@ -8423,6 +8423,196 @@
         }
       }
     },
+    "/api/v1/superadmin/monitoring/summary": {
+      "get": {
+        "tags": [
+          "superadmin-monitoring"
+        ],
+        "summary": "Get Summary",
+        "description": "Uptime (24 hours, 30 days), p90/p95 latency and 5xx rate (24 hours),\nand the last health check. 503 ``SERVICE_UNAVAILABLE`` when CloudWatch\ncannot be read: never empty numbers.",
+        "operationId": "get_summary_api_v1_superadmin_monitoring_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthSummaryRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/superadmin/monitoring/errors": {
+      "get": {
+        "tags": [
+          "superadmin-monitoring"
+        ],
+        "summary": "List Errors",
+        "description": "Logged error responses (status 400 and up), newest first. Each entry has\n`time`, `endpoint` (route template), `status`, `code`, `requestId`; no\npersonal data. 400 ``INVALID_INPUT`` when `from` is after `to`.",
+        "operationId": "list_errors_api_v1_superadmin_monitoring_errors_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: 7 days before `to`.",
+              "title": "From"
+            },
+            "description": "Default: 7 days before `to`."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: now.",
+              "title": "To"
+            },
+            "description": "Default: now."
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An error code.",
+              "title": "Code"
+            },
+            "description": "An error code."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An HTTP status, 400-599.",
+              "title": "Status"
+            },
+            "description": "An HTTP status, 400-599."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/superadmin/monitoring/alerts": {
+      "get": {
+        "tags": [
+          "superadmin-monitoring"
+        ],
+        "summary": "List Alerts",
+        "description": "Firing alarms (`active`, for the banner) and alarms that fired and\ncleared in the last 30 days (`recent`), newest first.",
+        "operationId": "list_alerts_api_v1_superadmin_monitoring_alerts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/users/import": {
       "post": {
         "tags": [
@@ -10832,6 +11022,69 @@
           "position"
         ],
         "title": "AdminTokenPair"
+      },
+      "AlertRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startedat"
+          },
+          "endedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "state",
+          "startedAt",
+          "endedAt"
+        ],
+        "title": "AlertRead",
+        "description": "One period an alarm spent firing (AC-ADM-003.4, AC-ADM-003.5)."
+      },
+      "AlertsRead": {
+        "properties": {
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/AlertRead"
+            },
+            "type": "array",
+            "title": "Active"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/AlertRead"
+            },
+            "type": "array",
+            "title": "Recent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "active",
+          "recent"
+        ],
+        "title": "AlertsRead",
+        "description": "``active`` drives the page banner; ``recent`` lists cleared alarms."
       },
       "AnnouncementRead": {
         "properties": {
@@ -13714,6 +13967,86 @@
         "title": "EnrollmentSummaryRead",
         "description": "Enrolled load, limits, and schedule link for a term."
       },
+      "ErrorEntryRead": {
+        "properties": {
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Time"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "endpoint",
+          "status",
+          "code",
+          "requestId"
+        ],
+        "title": "ErrorEntryRead",
+        "description": "One logged error response (AC-ADM-003.2). Holds no personal data."
+      },
+      "ErrorPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorEntryRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ErrorPage"
+      },
       "EvaluableSection": {
         "properties": {
           "sectionId": {
@@ -15176,6 +15509,78 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HealthSummaryRead": {
+        "properties": {
+          "uptime24h": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Uptime24H"
+          },
+          "uptime30d": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Uptime30D"
+          },
+          "p90Ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P90Ms"
+          },
+          "p95Ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95Ms"
+          },
+          "errorRate5xx": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Errorrate5Xx"
+          },
+          "requestCount24h": {
+            "type": "integer",
+            "title": "Requestcount24H"
+          },
+          "lastHealthCheckAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lasthealthcheckat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uptime24h",
+          "uptime30d",
+          "p90Ms",
+          "p95Ms",
+          "errorRate5xx",
+          "requestCount24h",
+          "lastHealthCheckAt"
+        ],
+        "title": "HealthSummaryRead",
+        "description": "AC-ADM-003.1. Ratios are 0 to 1; a percentile is null only with no traffic."
       },
       "HoldRead": {
         "properties": {

@@ -366,5 +366,8 @@ def test_the_guard_finds_the_admin_apps_superadmin_routes() -> None:
         "POST /admin/users/{user_id}/deactivate",
         "POST /admin/users/{user_id}/reissue-temporary-password",
         "POST /admin/users/import",
+        "GET /superadmin/monitoring/summary",
+        "GET /superadmin/monitoring/errors",
+        "GET /superadmin/monitoring/alerts",
     ):
         assert expected in found, expected

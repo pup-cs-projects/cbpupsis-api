@@ -96,5 +96,6 @@ SUPERADMIN_ACTIONS = frozenset(
         "ManageOverride",
         "RequestBackupRestore",
         "ApproveBackupRestore",
+        "ReadSystemHealth",
     }
 )
