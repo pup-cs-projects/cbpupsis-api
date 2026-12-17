@@ -776,3 +776,36 @@ async def test_ac_form_004_8_each_decision_queues_one_email_with_step_and_remark
     assert "Slot reserved" in student_emails[1]["body"]
     assert "Pending Registrar" in student_emails[2]["body"]
     assert "Program updated for next term" in student_emails[2]["body"]
+
+
+async def test_ac_form_004_7_dean_lists_requests_leaving_or_entering_own_college(
+    client: AsyncClient, shift_env: dict[str, object]
+) -> None:
+    # Request 1 leaves CCIS and enters CBA; request 2 leaves CBA and enters CE.
+    r1 = await client.post(
+        STUDENT_SHIFT,
+        json={"targetProgramCode": "BSBA", "reason": "Shift to BSBA"},
+        headers=shift_env["student_a_headers"],
+    )
+    r2 = await client.post(
+        STUDENT_SHIFT,
+        json={"targetProgramCode": "BSCE", "reason": "Shift to BSCE"},
+        headers=shift_env["student_b_headers"],
+    )
+    req1_id = r1.json()["requestId"]
+    req2_id = r2.json()["requestId"]
+
+    # The CBA Dean sees the request entering CBA and the one leaving it.
+    cba_list = await client.get(ADMIN_SHIFT, headers=shift_env["dean_cba_headers"])
+    assert cba_list.status_code == 200
+    assert {item["requestId"] for item in cba_list.json()} == {req1_id, req2_id}
+
+    # The CE Dean sees only the request entering CE.
+    ce_list = await client.get(ADMIN_SHIFT, headers=shift_env["dean_ce_headers"])
+    assert ce_list.status_code == 200
+    assert [item["requestId"] for item in ce_list.json()] == [req2_id]
+
+    # A student calling the admin list gets the shared role error code.
+    stu_admin = await client.get(ADMIN_SHIFT, headers=shift_env["student_a_headers"])
+    assert stu_admin.status_code == 403
+    assert stu_admin.json()["code"] == "AUTH_INSUFFICIENT_ROLE"
