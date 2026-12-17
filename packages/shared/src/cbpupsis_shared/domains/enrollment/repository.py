@@ -335,6 +335,26 @@ async def list_overload_requests(db: AsyncSession) -> list[OverloadRequest]:
     )
 
 
+async def list_student_overload_requests(
+    db: AsyncSession, student_id: uuid.UUID
+) -> list[OverloadRequest]:
+    """List the overload requests one student filed, newest first.
+
+    SQL::
+
+        SELECT * FROM overload_requests WHERE student_id = :student_id
+        ORDER BY created_at DESC, id DESC;
+    """
+    return list(
+        await db.scalars(
+            select(OverloadRequest)
+            .where(OverloadRequest.student_id == student_id)
+            .order_by(OverloadRequest.created_at.desc(), OverloadRequest.id.desc())
+            .execution_options(populate_existing=True)
+        )
+    )
+
+
 async def get_overload_request_for_update(
     db: AsyncSession,
     *,
