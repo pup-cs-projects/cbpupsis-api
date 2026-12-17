@@ -4171,7 +4171,7 @@
           "faculty-sections"
         ],
         "summary": "List Sections",
-        "description": "List the sections assigned to you.",
+        "description": "List the sections assigned to you for one term (US-FAC-006).\n\nWithout `termId` the current term is used. Each row carries the course,\nweekly meetings, capacity, and `enrolledCount` (enrolled students only).",
         "operationId": "list_sections_api_v1_faculty_sections_get",
         "security": [
           {
@@ -4179,6 +4179,23 @@
           }
         ],
         "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
           {
             "name": "limit",
             "in": "query",
@@ -4209,10 +4226,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_CourseSectionRead_"
+                  "$ref": "#/components/schemas/Page_FacultySectionListItem_"
                 }
               }
             }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND for an unknown termId."
           },
           "422": {
             "description": "Validation Error",
@@ -12479,36 +12499,6 @@
         ],
         "title": "CorrectionRead"
       },
-      "CourseSectionRead": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "section_name": {
-            "type": "string",
-            "title": "Section Name"
-          },
-          "capacity": {
-            "type": "integer",
-            "title": "Capacity"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "section_name",
-          "capacity",
-          "status"
-        ],
-        "title": "CourseSectionRead",
-        "description": "One course section assigned to the caller."
-      },
       "CourseSectionRosterRead": {
         "properties": {
           "id": {
@@ -14075,6 +14065,117 @@
         ],
         "title": "FacultyProfileRead",
         "description": "Faculty profile response with per-field editability flags."
+      },
+      "FacultySectionListItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "courseCode": {
+            "type": "string",
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "type": "string",
+            "title": "Coursetitle"
+          },
+          "sectionName": {
+            "type": "string",
+            "title": "Sectionname"
+          },
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/FacultySectionMeetingRead"
+            },
+            "type": "array",
+            "title": "Meetings"
+          },
+          "capacity": {
+            "type": "integer",
+            "title": "Capacity"
+          },
+          "enrolledCount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Enrolledcount",
+            "description": "Students enrolled in the section; dropped and withdrawn excluded."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "section_name": {
+            "type": "string",
+            "title": "Section Name",
+            "description": "Deprecated: same as sectionName, kept for older clients.",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "courseCode",
+          "courseTitle",
+          "sectionName",
+          "termId",
+          "capacity",
+          "enrolledCount",
+          "status",
+          "section_name"
+        ],
+        "title": "FacultySectionListItem",
+        "description": "One row of the faculty home page section list (US-FAC-006)."
+      },
+      "FacultySectionMeetingRead": {
+        "properties": {
+          "day": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "description": "Meeting day; Monday=0 and Sunday=6."
+          },
+          "start": {
+            "type": "string",
+            "format": "time",
+            "title": "Start",
+            "description": "Meeting start time in Asia/Manila."
+          },
+          "end": {
+            "type": "string",
+            "format": "time",
+            "title": "End",
+            "description": "Meeting end time in Asia/Manila."
+          },
+          "room": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room",
+            "description": "Assigned room, or null when unassigned."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "start",
+          "end",
+          "room"
+        ],
+        "title": "FacultySectionMeetingRead",
+        "description": "One weekly meeting of a section on the faculty home page."
       },
       "FacultySessionRead": {
         "properties": {
@@ -16373,11 +16474,11 @@
         ],
         "title": "Page[CatalogCourseRead]"
       },
-      "Page_CourseSectionRead_": {
+      "Page_FacultySectionListItem_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/CourseSectionRead"
+              "$ref": "#/components/schemas/FacultySectionListItem"
             },
             "type": "array",
             "title": "Items"
@@ -16402,7 +16503,7 @@
           "limit",
           "offset"
         ],
-        "title": "Page[CourseSectionRead]"
+        "title": "Page[FacultySectionListItem]"
       },
       "Page_GroupRead_": {
         "properties": {

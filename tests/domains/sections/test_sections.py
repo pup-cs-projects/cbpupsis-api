@@ -71,9 +71,11 @@ async def _session(client: AsyncClient, employee_id: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {confirmed.json()['access_token']}"}
 
 
-def _section(faculty_id: uuid.UUID | None, name: str) -> CourseSection:
+def _section(
+    faculty_id: uuid.UUID | None, name: str, term_id: uuid.UUID | None = None
+) -> CourseSection:
     return CourseSection(
-        academic_term_id=uuid.uuid4(),
+        academic_term_id=term_id or uuid.uuid4(),
         course_id=uuid.uuid4(),
         faculty_id=faculty_id,
         section_name=name,
@@ -86,8 +88,12 @@ async def setup(db: AsyncSession, grant):
     mine = await _faculty(db, "2021-00456-MN-0", "mine@example.com")
     other = await _faculty(db, "2021-00457-MN-0", "other@example.com")
     await grant(mine.id, "ReadCourseSection")
-    own = _section(mine.id, "BSCS 3-1")
-    foreign = _section(other.id, "BSCS 3-2")
+    # The list defaults to the current term (US-FAC-006), so both live in it.
+    term = _term(current=True, year="2026-2027")
+    db.add(term)
+    await db.flush()
+    own = _section(mine.id, "BSCS 3-1", term.id)
+    foreign = _section(other.id, "BSCS 3-2", term.id)
     db.add_all([own, foreign])
     await db.commit()
     return {"mine": mine, "other": other, "own": own, "foreign": foreign}

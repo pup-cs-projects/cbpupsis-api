@@ -611,6 +611,33 @@ async def count_section_enrollments(db: AsyncSession, section_id: uuid.UUID) -> 
     return count or 0
 
 
+async def count_enrolled_by_section(
+    db: AsyncSession, section_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """Count enrolled students per section; dropped and withdrawn rows are excluded.
+
+    SQL::
+
+        SELECT section_id, count(*) FROM student_course_enrollments
+        WHERE section_id IN (:section_ids)
+          AND lower(status) IN ('enrolled', 'enrolled_pending', 'officially_enrolled')
+        GROUP BY section_id;
+    """
+    if not section_ids:
+        return {}
+    rows = await db.execute(
+        select(StudentCourseEnrollment.section_id, func.count())
+        .where(
+            StudentCourseEnrollment.section_id.in_(list(section_ids)),
+            func.lower(StudentCourseEnrollment.status).in_(
+                ["enrolled", "enrolled_pending", "officially_enrolled"]
+            ),
+        )
+        .group_by(StudentCourseEnrollment.section_id)
+    )
+    return {section_id: int(count) for section_id, count in rows.all()}
+
+
 async def get_enrollment_report_counts(
     db: AsyncSession,
     *,
