@@ -47,6 +47,7 @@ from cbpupsis_shared.domains.billing.schemas import (
     TermProgramCollection,
     XenditWebhook,
 )
+from cbpupsis_shared.domains.users.schemas import StudentProfileRead
 
 __all__ = [
     "REPORT_FEE_TYPES",
@@ -80,6 +81,7 @@ __all__ = [
     "get_receipt_payment",
     "get_student_billing",
     "get_student_holds",
+    "get_student_holds_read_only",
     "get_total_outstanding_balance",
     "process_xendit_webhook",
     "read_account",
@@ -119,6 +121,24 @@ async def get_student_holds(
         student_id=student_id,
         has_financial_hold=has_financial_hold,
         has_academic_hold=has_academic_hold,
+        as_of=as_of,
+    )
+
+
+async def get_student_holds_read_only(
+    db: AsyncSession,
+    *,
+    student_id: uuid.UUID,
+    profile: StudentProfileRead | None,
+    current_term_id: uuid.UUID | None,
+    as_of: datetime | None = None,
+) -> list[HoldRead]:
+    """Holds for a read-only page: no lock, no write, same data."""
+    return await service.get_student_holds_read_only(
+        db,
+        student_id=student_id,
+        profile=profile,
+        current_term_id=current_term_id,
         as_of=as_of,
     )
 
