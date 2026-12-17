@@ -19,8 +19,9 @@ policies) and unioning the results.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 
+from sqlalchemy import Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.events import Event
@@ -116,6 +117,19 @@ async def list_group_member_ids(db: AsyncSession, group_name: str) -> list[uuid.
     """Return the ids of every member of ``group_name`` (for example, to alert
     every Superadmin)."""
     return await repository.list_group_member_ids(db, group_name)
+
+
+def group_members_query(group_names: Collection[str]) -> Select:
+    """An unexecuted query of the ids of every member of any of ``group_names``,
+    for another domain's repository to filter by (the user list's role filter)."""
+    return repository.group_members_query(group_names)
+
+
+async def list_group_names_for_users(
+    db: AsyncSession, user_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, set[str]]:
+    """Return each listed user's group names, in one query for a whole page."""
+    return await repository.list_group_names_for_users(db, user_ids)
 
 
 async def get_user_group_names(db: AsyncSession, user_id: uuid.UUID) -> set[str]:
