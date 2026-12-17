@@ -16,9 +16,10 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.events import Event
-from cbpupsis_database.models.billing import StudentBillingAccount
+from cbpupsis_database.models.billing import Payment, StudentBillingAccount
 from cbpupsis_database.models.notifications import Notification
 from cbpupsis_database.models.outbox import OutboxMessage
+from cbpupsis_shared.domains.billing import service as billing_service
 from cbpupsis_shared.domains.billing.client import sweep_overdue_accounts
 from cbpupsis_shared.domains.notifications import service as notifications_service
 from cbpupsis_shared.domains.notifications import student_emails
@@ -150,6 +151,53 @@ async def test_ac_adm_004_5_firing_an_event_twice_sends_one_email(
     delivered = _mail(sent_emails, template)
     assert len(delivered) == 1
     assert delivered[0]["to"] == registered_user["email"]
+
+
+async def test_ac_adm_004_3_settled_payment_queues_one_receipt_with_new_balance(
+    db: AsyncSession,
+    registered_user: dict[str, str],
+    drain_outbox,
+    sent_emails: list[dict[str, str]],
+) -> None:
+    """Settling a payment publishes billing.payment_settled; a replay sends nothing."""
+    student_id = uuid.UUID(registered_user["id"])
+    account = StudentBillingAccount(
+        student_id=student_id,
+        academic_term_id=uuid.uuid4(),
+        gross_amount=Decimal("5000.00"),
+        due_date=date(2026, 12, 1),
+    )
+    db.add(account)
+    await db.flush()
+    payment = Payment(
+        billing_account_id=account.id,
+        student_id=student_id,
+        idempotency_key="adm-004-receipt",
+        merchant_reference=f"m-{uuid.uuid4().hex[:20]}",
+        amount=Decimal("1500.00"),
+    )
+    db.add(payment)
+    await db.commit()
+
+    for _ in range(2):
+        await billing_service.settle_payment(
+            db,
+            payment_id=payment.id,
+            gateway_reference="XND-REF-0001",
+            source="xendit_webhook",
+        )
+        await drain_outbox()
+
+    messages = await _email_messages(db, "payment_receipt")
+    assert [m.dedupe_key for m in messages] == [
+        f"payment_receipt:{payment.id}:{student_id}"
+    ]
+    delivered = _mail(sent_emails, "payment_receipt")
+    assert len(delivered) == 1
+    assert delivered[0]["to"] == registered_user["email"]
+    assert "PHP 1,500.00" in delivered[0]["body"]
+    assert "XND-REF-0001" in delivered[0]["body"]
+    assert "PHP 3,500.00" in delivered[0]["body"]
 
 
 async def test_ac_adm_004_4_overdue_job_queues_once_per_due_date(

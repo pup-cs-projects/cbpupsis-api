@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.config import settings
+from cbpupsis_core.events import Event
 from cbpupsis_database.models.billing import FeeStructure
 from cbpupsis_shared.domains.academics import client as academics_client
 from cbpupsis_shared.domains.audit import client as audit_client
@@ -26,6 +27,7 @@ from cbpupsis_shared.domains.billing.constants import (
     PAYMENT_FAILED,
     PAYMENT_PAID,
     PAYMENT_PENDING,
+    PAYMENT_SETTLED_EVENT,
 )
 from cbpupsis_shared.domains.billing.exceptions import (
     AmountExceedsBalanceError,
@@ -36,7 +38,7 @@ from cbpupsis_shared.domains.billing.exceptions import (
     InstallmentSumInvalidError,
     PaymentInProgressError,
 )
-from cbpupsis_shared.domains.billing.overdue import stage_overdue
+from cbpupsis_shared.domains.billing.overdue import account_balance, stage_overdue
 from cbpupsis_shared.domains.billing.provider import (
     GatewayCustomer,
     GatewayRejected,
@@ -60,6 +62,7 @@ from cbpupsis_shared.domains.billing.schemas import (
 )
 from cbpupsis_shared.domains.curriculum import client as curriculum_client
 from cbpupsis_shared.domains.users import client as users_client
+from cbpupsis_shared.outbox import publish_transactional
 
 logger = logging.getLogger(__name__)
 MANILA = ZoneInfo("Asia/Manila")
@@ -595,6 +598,23 @@ async def _settle_locked(db: AsyncSession, payment, *, source: str) -> bool:
                 str(payment.initiated_ip) if payment.initiated_ip is not None else None
             ),
         },
+    )
+    # US-ADM-004: the payment receipt email listens for this event. It is
+    # staged in the settling transaction, so a rolled back settlement sends
+    # nothing, and the email's dedupe key makes a replayed webhook a no-op.
+    publish_transactional(
+        db,
+        Event(
+            name=PAYMENT_SETTLED_EVENT,
+            payload={
+                "user_id": str(payment.student_id),
+                "payment_id": str(payment.id),
+                "amount": f"{payment.amount:.2f}",
+                "reference": payment.gateway_reference or payment.receipt_number,
+                "receipt_number": payment.receipt_number,
+                "new_balance": f"{account_balance(account):.2f}",
+            },
+        ),
     )
     return True
 
