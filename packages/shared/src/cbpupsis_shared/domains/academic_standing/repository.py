@@ -7,7 +7,7 @@ from collections.abc import Collection
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import Uuid, bindparam, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_database.models.academic_standing import (
@@ -326,3 +326,60 @@ async def list_all_appeals(db: AsyncSession) -> list[AcademicStandingAppeal]:
             .execution_options(populate_existing=True)
         )
     )
+
+
+async def standing_report_counts(
+    db: AsyncSession,
+    *,
+    term_id: uuid.UUID,
+    program_code: str | None = None,
+    department: str | None = None,
+    college: str | None = None,
+) -> list[tuple[str, str, int, str, int]]:
+    """Count stored standings per program, year level, and tier (US-RPT-002).
+
+    Returns ``(program_code, program_name, year_level, standing, count)``.
+
+    SQL::
+
+        SELECT p.code, p.name, sp.year_level, s.standing, COUNT(*) AS n
+        FROM academic_standing s
+        JOIN student_profiles sp ON sp.user_id = s.student_id
+        JOIN programs p ON p.id = sp.program_id
+        WHERE s.academic_term_id = :term_id
+          AND (:program_code IS NULL OR lower(p.code) = lower(:program_code))
+          AND (:department IS NULL OR p.department = :department)
+          AND (:college IS NULL OR p.college = :college)
+        GROUP BY p.code, p.name, sp.year_level, s.standing;
+    """
+    parts = [
+        "SELECT p.code AS program_code, p.name AS program_name,",
+        "       sp.year_level AS year_level, s.standing AS standing, COUNT(*) AS n",
+        "FROM academic_standing s",
+        "JOIN student_profiles sp ON sp.user_id = s.student_id",
+        "JOIN programs p ON p.id = sp.program_id",
+        "WHERE s.academic_term_id = :term_id",
+    ]
+    params: dict[str, object] = {"term_id": term_id}
+    if program_code:
+        parts.append("  AND lower(p.code) = lower(:program_code)")
+        params["program_code"] = program_code
+    if department:
+        parts.append("  AND p.department = :department")
+        params["department"] = department
+    if college:
+        parts.append("  AND p.college = :college")
+        params["college"] = college
+    parts.append("GROUP BY p.code, p.name, sp.year_level, s.standing")
+    stmt = text("\n".join(parts)).bindparams(bindparam("term_id", type_=Uuid))
+    result = await db.execute(stmt, params)
+    return [
+        (
+            str(row.program_code),
+            str(row.program_name),
+            int(row.year_level),
+            str(row.standing),
+            int(row.n),
+        )
+        for row in result
+    ]
