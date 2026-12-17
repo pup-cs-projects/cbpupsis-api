@@ -15,6 +15,9 @@ from fastapi import FastAPI
 from cbpupsis_api_admin.domains.add_drop_requests.router import (
     router as add_drop_requests_router,
 )
+from cbpupsis_api_admin.domains.admin_academic_calendar.router import (
+    router as academic_calendar_router,
+)
 from cbpupsis_api_admin.domains.admin_auth.dependencies import (
     require_admin_permission,
     require_waiver_reviewer,
@@ -113,6 +116,11 @@ MOUNTS: tuple[RouterMount, ...] = (
         incomplete_completions_router,
         "/admin/incomplete-completions",
         "admin-incomplete-completions",
+    ),
+    RouterMount(
+        academic_calendar_router,
+        "/admin/academic-calendar",
+        "admin-academic-calendar",
     ),
     RouterMount(
         standing_appeals_router,

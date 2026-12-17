@@ -11,7 +11,7 @@ Add the row in the same commit as the code that raises it.
 | | |
 |---|---|
 | **Last updated** | 2026-12-17 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, `grade_appeals`, `shift_requests`, and `records_requests` in `packages/shared`; `items`, `student_profile`, and `petitions` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, `academic_calendar`, `grade_appeals`, `shift_requests`, and `records_requests` in `packages/shared`; `items`, `student_profile`, and `petitions` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
 
 ## Faculty evaluation (US-FORM-001)
 
@@ -183,6 +183,17 @@ the standard 403 missing-permission response.
 | 422 | `DECISION_REMARKS_REQUIRED` | Deciding a standing appeal requires non-blank remarks. |
 | 404 | `RESOURCE_NOT_FOUND` | The standing record or appeal does not exist, belongs to another student, or is outside the Admin caller's department or college scope. |
 | 403 | — | Session lacks the required permission (`ReadAcademicStanding`, `CreateStandingAppeal`, `ReadStandingAppeal`, or `DecideStandingAppeal`), or a Chairperson or Registrar attempted `PATCH /api/v1/admin/standing-appeals/{appealId}`. |
+
+## Academic calendar (US-ACAD-003)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 422 | `CALENDAR_DATES_OUT_OF_ORDER` | Two calendar dates break the required order: term start, enrollment start, enrollment end, final exams, term end; enrollment periods EARLY, REGULAR, LATE overlap or run backwards; the add and drop deadline is before enrollment closes; the grade submission deadline is before the term ends; or an extension's `newEnd` is not after the current end. `details.fields` names the two dates, for example `["enrollmentPeriods.EARLY.end", "enrollmentPeriods.REGULAR.start"]`. Nothing is saved. |
+| 409 | `CALENDAR_PERIOD_CLOSED` | A save or extension would change a period whose end (23:59:59 Asia/Manila) is already past. `details.period` names it (`EARLY`, `REGULAR`, `LATE`, `ADD_DROP`, `GRADE_SUBMISSION`, `FINAL_EXAMS`, `TERM`). |
+| 409 | `CALENDAR_TERM_ALREADY_EXISTS` | Another term already has the same academic year and semester. |
+| 422 | `VALIDATION_ERROR` | An extension with a blank `reason`, a calendar without a REGULAR enrollment period or with one period listed twice, or extending a period the term does not have. `details.fields` names the field. |
+| 404 | `RESOURCE_NOT_FOUND` | Unknown `termId` on PUT or extension. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | A write by any admin without `ManageAcademicCalendar` (only the Registrar holds it), or a non-admin session on `/admin/academic-calendar`. |
 
 ## Student account and payments (US-FIN-001)
 
