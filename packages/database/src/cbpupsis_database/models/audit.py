@@ -120,6 +120,14 @@ class AuthAuditLog(Base):
         nullable=False,
     )
 
+    __table_args__ = (
+        # The student dashboard's recent activity reads a student's newest
+        # attempts by account and by typed student number; without these both
+        # are a scan of every partition (s6_dashboard_activity_idx).
+        Index("ix_auth_audit_logs_user_created", "user_id", "created_at"),
+        Index("ix_auth_audit_logs_attempted_created", "attempted_id", "created_at"),
+    )
+
 
 class AdminAuditTrail(Base):
     """Administrative action audit trail partitioned by created_at."""

@@ -5,14 +5,14 @@ keeps working against it. Holidays stay in ``academic_events`` and extension
 reasons in the audit trail, so no new table is needed.
 
 Revision ID: s6_acad003_calendar
-Revises: a110_backup_jobs
+Revises: s6_dashboard_activity_idx
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "s6_acad003_calendar"
-down_revision = "a110_backup_jobs"
+down_revision = "s6_dashboard_activity_idx"
 branch_labels = None
 depends_on = None
 
