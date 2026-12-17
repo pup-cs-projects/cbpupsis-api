@@ -18,9 +18,9 @@ from cbpupsis_api_faculty.domains.faculty_auth.dependencies import (
 )
 from cbpupsis_api_faculty.domains.faculty_sections import service
 from cbpupsis_api_faculty.domains.faculty_sections.schemas import (
-    CourseSectionRead,
     CourseSectionRosterRead,
     EnrollmentStatus,
+    FacultySectionListItem,
     FacultyStudentRead,
     FacultyStudentRecordRead,
     GradeStatus,
@@ -40,16 +40,25 @@ router = APIRouter(
 )
 
 
-@router.get("", response_model=Page[CourseSectionRead])
+@router.get(
+    "",
+    response_model=Page[FacultySectionListItem],
+    responses={404: {"description": "RESOURCE_NOT_FOUND for an unknown termId."}},
+)
 async def list_sections(
+    term_id: uuid.UUID | None = Query(default=None, alias="termId"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     user: CurrentUser = Depends(require_faculty_session),
     db: AsyncSession = Depends(get_db),
-) -> Page[CourseSectionRead]:
-    """List the sections assigned to you."""
+) -> Page[FacultySectionListItem]:
+    """List the sections assigned to you for one term (US-FAC-006).
+
+    Without `termId` the current term is used. Each row carries the course,
+    weekly meetings, capacity, and `enrolledCount` (enrolled students only).
+    """
     return await service.list_own_sections(
-        db, faculty_id=user.id, limit=limit, offset=offset
+        db, faculty_id=user.id, limit=limit, offset=offset, term_id=term_id
     )
 
 
