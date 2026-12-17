@@ -133,6 +133,12 @@ PERMISSIONS: list[tuple[str, str]] = [
     ("CreateStandingAppeal", "File an appeal against your academic standing"),
     ("ReadStandingAppeal", "Read academic standing appeals within your scope"),
     ("DecideStandingAppeal", "Grant or deny an in-scope academic standing appeal"),
+    ("CreateShiftRequest", "File your own program shift request"),
+    ("ReadShiftRequest", "Read program shift requests within your Admin scope"),
+    (
+        "DecideShiftRequest",
+        "Release, accept, apply, or reject an in-scope shift request",
+    ),
     ("CreateGradeAppeal", "File and read your own grade appeals"),
     ("ReadOwnPetition", "List every request and petition you have filed"),
     (
@@ -197,6 +203,9 @@ POLICIES: dict[str, list[str]] = {
     "StandingAppealAuthor": ["CreateStandingAppeal", "ReadStandingAppeal"],
     "StandingAppealReader": ["ReadStandingAppeal"],
     "StandingAppealAdmin": ["ReadStandingAppeal", "DecideStandingAppeal"],
+    "ShiftRequestAuthor": ["CreateShiftRequest"],
+    "ShiftRequestReader": ["ReadShiftRequest"],
+    "ShiftRequestAdmin": ["ReadShiftRequest", "DecideShiftRequest"],
     "GradeAppealAuthor": ["CreateGradeAppeal"],
     "PetitionReader": ["ReadOwnPetition"],
     "FacultyGradeAppealAdmin": ["DecideGradeAppeal"],
@@ -232,10 +241,21 @@ GROUPS: dict[str, list[str]] = {
     CHAIR_GROUP: [
         "CourseSectionModerator",
         "StandingAppealReader",
+        "ShiftRequestReader",
         "GradeAppealAdmin",
     ],
-    DEAN_GROUP: ["CurriculumModerator", "StandingAppealAdmin", "GradeAppealReader"],
-    REGISTRAR_GROUP: ["GradeModerator", "StandingAppealReader", "GradeAppealReader"],
+    DEAN_GROUP: [
+        "CurriculumModerator",
+        "StandingAppealAdmin",
+        "ShiftRequestAdmin",
+        "GradeAppealReader",
+    ],
+    REGISTRAR_GROUP: [
+        "GradeModerator",
+        "StandingAppealReader",
+        "ShiftRequestAdmin",
+        "GradeAppealReader",
+    ],
     FINANCE_GROUP: ["BillingAdmin"],
     # Admin is one authenticated role whose position controls data scope. Its
     # product permissions (Home, Calendar, Courses, Enrollment) will be attached
@@ -266,6 +286,7 @@ GROUPS: dict[str, list[str]] = {
         "FacultyEvaluationAuthor",
         "AcademicStandingReader",
         "StandingAppealAuthor",
+        "ShiftRequestAuthor",
         "GradeAppealAuthor",
         "PetitionReader",
     ],

@@ -63,6 +63,7 @@ ADMIN_POSITION_POLICIES: dict[str, tuple[str, ...]] = {
         "OverloadRequestReader",
         "FacultyEvaluationReader",
         "StandingAppealReader",
+        "ShiftRequestReader",
         "GradeAppealAdmin",
     ),
     "dean": (
@@ -75,6 +76,7 @@ ADMIN_POSITION_POLICIES: dict[str, tuple[str, ...]] = {
         "OverloadRequestAdmin",
         "FacultyEvaluationReader",
         "StandingAppealAdmin",
+        "ShiftRequestAdmin",
         "GradeAppealReader",
     ),
     "registrar": (
@@ -85,6 +87,7 @@ ADMIN_POSITION_POLICIES: dict[str, tuple[str, ...]] = {
         "AcademicReportReader",
         "OverloadRequestReader",
         "StandingAppealReader",
+        "ShiftRequestAdmin",
         "GradeAppealReader",
     ),
     "finance": (FEE_STRUCTURE_ADMIN,),

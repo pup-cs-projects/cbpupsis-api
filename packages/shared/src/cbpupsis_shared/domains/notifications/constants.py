@@ -121,6 +121,9 @@ NOTIFICATION_TYPES: dict[str, NotificationTypeSpec] = {
     "academic_standing.appeal_decided": NotificationTypeSpec(
         default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
     ),
+    "form.shift_request_decided": NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
+    ),
     #: US-FORM-002: the student is emailed the decision and remarks; both
     #: parties hear when an appeal goes to the Chair; the faculty member hears
     #: when a Chair's approval needs a Correction of Entry. No mark in any body.

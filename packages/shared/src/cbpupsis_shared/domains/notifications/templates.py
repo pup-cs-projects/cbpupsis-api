@@ -99,6 +99,10 @@ MESSAGES_BY_EVENT: dict[str, tuple[str, str]] = {
         "Academic standing appeal reviewed",
         "A College Dean has decided your academic standing appeal.",
     ),
+    "form.shift_request_decided": (
+        "Shift request updated",
+        "A decision was recorded on your program shift request.",
+    ),
     "grade_appeals.decided": (
         "Grade appeal decided",
         "Your grade appeal has been decided.",
@@ -177,6 +181,18 @@ def render(event: Event) -> RenderedNotification:
         verb = "granted" if state == "GRANTED" else "denied"
         title = f"Academic standing appeal {verb}"
         body = f"Your academic standing appeal has been {verb}."
+        if remarks:
+            body += f" Remarks: {remarks}"
+    elif event.name == "form.shift_request_decided":
+        step = str(event.payload.get("step") or "REVIEW").replace("_", " ").title()
+        decision = str(event.payload.get("decision") or "DECIDED").upper()
+        target_code = event.payload.get("target_program_code") or "target program"
+        remarks = event.payload.get("remarks")
+        title = f"Shift request {decision.lower()} ({step})"
+        body = (
+            f"Your shift request to {target_code} was {decision.lower()} at step "
+            f"{step}."
+        )
         if remarks:
             body += f" Remarks: {remarks}"
     elif event.name.startswith("grade_appeals."):
