@@ -7,7 +7,14 @@ from datetime import time
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator,
+)
 
 _DAY_NAMES: dict[str, int] = {
     "MONDAY": 0,
@@ -81,6 +88,43 @@ class CourseSectionRead(BaseModel):
     section_name: str
     capacity: int
     status: str
+
+
+class FacultySectionMeetingRead(BaseModel):
+    """One weekly meeting of a section on the faculty home page."""
+
+    day: int = Field(ge=0, le=6, description="Meeting day; Monday=0 and Sunday=6.")
+    start: time = Field(description="Meeting start time in Asia/Manila.")
+    end: time = Field(description="Meeting end time in Asia/Manila.")
+    room: str | None = Field(description="Assigned room, or null when unassigned.")
+
+
+class FacultySectionListItem(BaseModel):
+    """One row of the faculty home page section list (US-FAC-006)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: uuid.UUID
+    course_code: str = Field(serialization_alias="courseCode")
+    course_title: str = Field(serialization_alias="courseTitle")
+    section_name: str = Field(serialization_alias="sectionName")
+    term_id: uuid.UUID = Field(serialization_alias="termId")
+    meetings: list[FacultySectionMeetingRead] = Field(default_factory=list)
+    capacity: int
+    enrolled_count: int = Field(
+        ge=0,
+        serialization_alias="enrolledCount",
+        description="Students enrolled in the section; dropped and withdrawn excluded.",
+    )
+    status: str
+
+    @computed_field(  # type: ignore[prop-decorator]
+        alias="section_name",
+        description="Deprecated: same as sectionName, kept for older clients.",
+    )
+    @property
+    def legacy_section_name(self) -> str:
+        return self.section_name
 
 
 class OwnedSectionRead(BaseModel):

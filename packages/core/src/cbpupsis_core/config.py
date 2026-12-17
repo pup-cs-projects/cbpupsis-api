@@ -246,6 +246,23 @@ class Settings(BaseSettings):
     #: ``python -m cbpupsis_api_admin.backup_worker restore <backup_id>``.
     backup_worker_function_name: str | None = None
 
+    # --- System health monitoring (US-ADM-003) ---
+    #: CloudWatch namespace of the metrics the request log line and the
+    #: worker's health check publish (``cbpupsis_core.metrics``).
+    monitoring_namespace: str = "CBPUPSIS"
+    #: Comma-separated CloudWatch log groups of the three API functions, which
+    #: the error log is read from (``/aws/lambda/<function>``). Unset locally
+    #: and in tests: the monitoring endpoints then answer 503.
+    monitoring_log_groups: str | None = None
+    #: Name prefix of the CloudWatch alarms cbpupsis-infra creates for this
+    #: environment (for example ``cbpupsis-staging-``). Unset: alerts are 503.
+    monitoring_alarm_prefix: str | None = None
+    #: How often the scheduled worker runs its health check. Uptime is the
+    #: share of the checks expected in a window that passed.
+    health_check_interval_seconds: int = Field(default=60, ge=60)
+    #: How long one Logs Insights query may run before the error log is 503.
+    monitoring_query_timeout_seconds: float = Field(default=8.0, gt=0)
+
     # --- Rate limiting ---
     #: Master switch. On everywhere real traffic lands; the test suite turns it
     #: off, because one limiter shared across a session carries counters between

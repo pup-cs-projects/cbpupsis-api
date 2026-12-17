@@ -71,6 +71,7 @@ __all__ = [
     "programs_by_ids",
     "publish_curriculum_version",
     "record_courses",
+    "resolve_curriculum_for_program",
     "schedule_courses",
     "stage_replace_prerequisites",
     "update_catalog_course",
@@ -137,6 +138,17 @@ async def get_curriculum(
     db: AsyncSession, curriculum_id: uuid.UUID
 ) -> CurriculumRead | None:
     return await service.get_curriculum(db, curriculum_id)
+
+
+async def resolve_curriculum_for_program(
+    db: AsyncSession,
+    *,
+    program_id: uuid.UUID,
+    admission_year: int | None = None,
+) -> CurriculumRead | None:
+    return await service.resolve_curriculum_for_program(
+        db, program_id=program_id, admission_year=admission_year
+    )
 
 
 async def get_prescribed_load(

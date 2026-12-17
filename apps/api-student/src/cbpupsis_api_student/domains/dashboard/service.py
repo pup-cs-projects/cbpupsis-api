@@ -155,13 +155,21 @@ async def _resolve_active_term(
     *,
     year: str | None,
     semester: str | None,
-) -> AcademicTermRead | None:
+) -> tuple[AcademicTermRead, uuid.UUID | None]:
+    """Return the term to show and the id of the current term.
+
+    The holds panel needs the current term even when another term is
+    requested; it is read once here rather than again inside billing.
+    """
     active_term: AcademicTermRead | None = None
+    current_term_id: uuid.UUID | None = None
     try:
         if year and semester:
             active_term = await academics_client.get_term(db, year, semester)
+        current = await academics_client.get_current_term(db)
+        current_term_id = current.id if current else None
         if active_term is None:
-            active_term = await academics_client.get_current_term(db)
+            active_term = current
     except Exception:
         logger.warning("Failed to load academic term for dashboard", exc_info=True)
 
@@ -173,7 +181,7 @@ async def _resolve_active_term(
             term_type="REGULAR",
             is_current=True,
         )
-    return active_term
+    return active_term, current_term_id
 
 
 async def _resolve_holds(
@@ -181,13 +189,16 @@ async def _resolve_holds(
     *,
     user_id: uuid.UUID,
     profile: StudentProfileRead | None,
+    current_term_id: uuid.UUID | None,
 ) -> list[HoldRead]:
+    # Read-only: a GET must not lock the billing account or stage writes it
+    # never commits (#338). Same holds and amounts as the reconciling read.
     try:
-        return await billing_client.get_student_holds(
+        return await billing_client.get_student_holds_read_only(
             db,
             student_id=user_id,
-            has_financial_hold=profile.has_financial_hold if profile else False,
-            has_academic_hold=profile.has_academic_hold if profile else False,
+            profile=profile,
+            current_term_id=current_term_id,
         )
     except Exception:
         logger.warning("Failed to load holds for student dashboard", exc_info=True)
@@ -368,8 +379,10 @@ async def get_dashboard(
         _check_ownership(user=user, profile=profile, target_student_id=student_id)
 
     identity = await _resolve_identity(db, user=user, profile=profile)
-    term = await _resolve_active_term(db, year=year, semester=semester)
-    holds = await _resolve_holds(db, user_id=user.id, profile=profile)
+    term, current_term_id = await _resolve_active_term(db, year=year, semester=semester)
+    holds = await _resolve_holds(
+        db, user_id=user.id, profile=profile, current_term_id=current_term_id
+    )
     standing = await _resolve_standing(db, user_id=user.id)
     enrollment = await _resolve_enrollment_summary(
         db,

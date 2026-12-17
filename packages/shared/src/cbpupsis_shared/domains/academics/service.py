@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Collection
-from datetime import UTC, datetime, time
+from datetime import UTC, date, datetime, time
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,6 +31,17 @@ async def get_current_term(db: AsyncSession) -> AcademicTermRead | None:
     if row is None:
         return None
     return AcademicTermRead.model_validate(row)
+
+
+async def get_next_term(db: AsyncSession) -> AcademicTermRead | None:
+    """Return the earliest academic term starting after the current term, if any."""
+    current = await repository.get_current_term(db)
+    if current is None:
+        return None
+    upcoming = await repository.terms_after(db, current.start_date)
+    if not upcoming:
+        return None
+    return AcademicTermRead.model_validate(upcoming[0])
 
 
 async def list_all_terms(db: AsyncSession) -> list[AcademicTermRead]:
@@ -185,3 +197,40 @@ async def holidays(db: AsyncSession, term_id: uuid.UUID) -> list[HolidayRead]:
         HolidayRead.model_validate(row)
         for row in await repository.holidays(db, term_id)
     ]
+
+
+async def next_term(db: AsyncSession, after: date) -> AcademicTermRead | None:
+    """Return the first term starting after ``after``, or None."""
+    row = await repository.next_term_after(db, after)
+    return None if row is None else AcademicTermRead.model_validate(row)
+
+
+async def create_term(
+    db: AsyncSession,
+    values: dict[str, Any],
+    holidays: list[tuple[str, date, date | None]],
+) -> AcademicTermRead:
+    """Insert a term and its holidays; the caller commits."""
+    row = await repository.add_term(db, values)
+    if values.get("is_current"):
+        await repository.clear_current_flag(db, row.id)
+    await repository.replace_holidays(db, row.id, holidays)
+    return AcademicTermRead.model_validate(row)
+
+
+async def update_term(
+    db: AsyncSession,
+    term_id: uuid.UUID,
+    values: dict[str, Any],
+    holidays: list[tuple[str, date, date | None]] | None = None,
+) -> AcademicTermRead | None:
+    """Write term columns (and holidays when given); the caller commits."""
+    row = await repository.get_term_row(db, term_id)
+    if row is None:
+        return None
+    await repository.update_term(db, row, values)
+    if values.get("is_current"):
+        await repository.clear_current_flag(db, row.id)
+    if holidays is not None:
+        await repository.replace_holidays(db, row.id, holidays)
+    return AcademicTermRead.model_validate(row)

@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Collection
+from datetime import date
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_database.models.academics import AcademicEvent, AcademicTerm
@@ -176,7 +178,7 @@ async def holidays(db: AsyncSession, term_id: uuid.UUID):
 
         SELECT * FROM academic_events
         WHERE academic_term_id = :term_id AND lower(event_type) = 'holiday'
-        LIMIT 1001;
+        ORDER BY start_date, id LIMIT 1001;
     """
     return list(
         await db.scalars(
@@ -185,6 +187,110 @@ async def holidays(db: AsyncSession, term_id: uuid.UUID):
                 AcademicEvent.academic_term_id == term_id,
                 func.lower(AcademicEvent.event_type) == "holiday",
             )
+            .order_by(AcademicEvent.start_date, AcademicEvent.id)
             .limit(1001)
         )
+    )
+
+
+async def get_term_row(db: AsyncSession, term_id: uuid.UUID) -> AcademicTerm | None:
+    """Load one term for a calendar write.
+
+    SQL::
+
+        SELECT * FROM academic_terms WHERE id = :term_id;
+    """
+    return await db.get(AcademicTerm, term_id)
+
+
+async def add_term(db: AsyncSession, values: dict[str, Any]) -> AcademicTerm:
+    """Insert one term from column values and flush it.
+
+    SQL::
+
+        INSERT INTO academic_terms (...) VALUES (...);
+    """
+    term = AcademicTerm(**values)
+    db.add(term)
+    await db.flush()
+    return term
+
+
+async def update_term(
+    db: AsyncSession, term: AcademicTerm, values: dict[str, Any]
+) -> AcademicTerm:
+    """Write column values onto a loaded term and flush.
+
+    SQL::
+
+        UPDATE academic_terms SET ... WHERE id = :term_id;
+    """
+    for column, value in values.items():
+        setattr(term, column, value)
+    await db.flush()
+    return term
+
+
+async def clear_current_flag(db: AsyncSession, keep_id: uuid.UUID) -> None:
+    """Leave only one term marked current.
+
+    SQL::
+
+        UPDATE academic_terms SET is_current = false
+        WHERE id <> :keep_id AND is_current IS true;
+    """
+    await db.execute(
+        update(AcademicTerm)
+        .where(AcademicTerm.id != keep_id, AcademicTerm.is_current.is_(True))
+        .values(is_current=False)
+    )
+
+
+async def replace_holidays(
+    db: AsyncSession,
+    term_id: uuid.UUID,
+    holidays: list[tuple[str, date, date | None]],
+) -> None:
+    """Swap a term's holiday events for the given ``(title, start, end)`` rows.
+
+    SQL::
+
+        DELETE FROM academic_events
+        WHERE academic_term_id = :term_id AND lower(event_type) = 'holiday';
+        INSERT INTO academic_events (academic_term_id, title, start_date,
+                                     end_date, event_type)
+        VALUES (:term_id, :title, :start, :end, 'holiday') ...;
+    """
+    await db.execute(
+        delete(AcademicEvent).where(
+            AcademicEvent.academic_term_id == term_id,
+            func.lower(AcademicEvent.event_type) == "holiday",
+        )
+    )
+    db.add_all(
+        AcademicEvent(
+            academic_term_id=term_id,
+            title=title,
+            start_date=start,
+            end_date=end,
+            event_type="holiday",
+        )
+        for title, start, end in holidays
+    )
+    await db.flush()
+
+
+async def next_term_after(db: AsyncSession, start_date: date) -> AcademicTerm | None:
+    """Return the first term that starts after ``start_date``.
+
+    SQL::
+
+        SELECT * FROM academic_terms WHERE start_date > :start_date
+        ORDER BY start_date, id LIMIT 1;
+    """
+    return await db.scalar(
+        select(AcademicTerm)
+        .where(AcademicTerm.start_date > start_date)
+        .order_by(AcademicTerm.start_date, AcademicTerm.id)
+        .limit(1)
     )

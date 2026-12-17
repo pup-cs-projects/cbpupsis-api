@@ -57,11 +57,15 @@ from cbpupsis_database.models.users import (
     AdminPosition as AdminPosition,
 )
 from cbpupsis_shared.domains.iam.constants import (
+    ADMIN_GROUPS,
     ADVISOR_GROUP,
     CHAIR_GROUP,
     DEAN_GROUP,
+    FACULTY_GROUP,
     FINANCE_GROUP,
     REGISTRAR_GROUP,
+    STUDENT_GROUP,
+    SUPERADMIN_GROUP,
 )
 
 
@@ -101,6 +105,37 @@ POSITION_GROUPS: dict[AdminPosition, str] = {
 INSTITUTION_WIDE_POSITIONS: frozenset[AdminPosition] = frozenset(
     {AdminPosition.registrar, AdminPosition.finance}
 )
+
+
+class UserListRole(enum.StrEnum):
+    """The role a row of the user list carries, and the values its filter takes."""
+
+    STUDENT = "STUDENT"
+    FACULTY = "FACULTY"
+    ADMIN = "ADMIN"
+    SUPERADMIN = "SUPERADMIN"
+
+
+#: The IAM groups behind each listed role, most privileged first. An account in
+#: several groups shows (and filters) as the first role that matches, the same
+#: order the auth domain uses to pick an account's portal.
+LIST_ROLE_GROUPS: tuple[tuple[UserListRole, frozenset[str]], ...] = (
+    (UserListRole.SUPERADMIN, frozenset({SUPERADMIN_GROUP})),
+    (UserListRole.ADMIN, ADMIN_GROUPS),
+    (UserListRole.FACULTY, frozenset({FACULTY_GROUP})),
+    (UserListRole.STUDENT, frozenset({STUDENT_GROUP})),
+)
+
+#: Rows read per query while streaming the CSV export, so a 15,000 account
+#: export never holds one giant ``IN`` list or result set.
+USER_EXPORT_BATCH_SIZE = 500
+
+#: The CSV export's header row (AC-ADM-002.9: name, id, role, and status).
+USER_EXPORT_COLUMNS: tuple[str, ...] = ("name", "institutionalId", "role", "status")
+
+#: The audit action one CSV export of the user list records.
+USER_EXPORTED_ACTION = "user.exported"
+
 
 #: The fields each account role must supply, beyond names, email, and role.
 ROLE_REQUIRED_FIELDS: dict[AccountRole, tuple[str, ...]] = {
