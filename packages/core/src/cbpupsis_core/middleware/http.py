@@ -26,6 +26,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from cbpupsis_core.config import settings
 from cbpupsis_core.logging import request_id_var, request_log_path
+from cbpupsis_core.metrics import (
+    REQUEST_5XX_METRIC,
+    REQUEST_COUNT_METRIC,
+    REQUEST_LATENCY_METRIC,
+    embedded_metrics,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,13 +69,28 @@ def register_middleware(app: FastAPI) -> None:
             )
         # Structured: a stable message plus queryable fields, rather than one
         # formatted string a log aggregator would have to parse.
+        # The line doubles as CloudWatch metrics (embedded metric format):
+        # request count, 5xx count, and latency are what the Superadmin health
+        # page and its alarms read (US-ADM-003). ``code`` is the error's stable
+        # code when an AppError produced the response.
         logger.info(
             "request.completed",
             extra={
                 "method": request.method,
                 "path": path,
                 "status_code": response.status_code,
+                "code": getattr(request.state, "error_code", None),
                 "duration_ms": round(elapsed_ms, 1),
+                **embedded_metrics(
+                    {
+                        REQUEST_COUNT_METRIC: (1, "Count"),
+                        REQUEST_5XX_METRIC: (
+                            1 if response.status_code >= 500 else 0,
+                            "Count",
+                        ),
+                        REQUEST_LATENCY_METRIC: (round(elapsed_ms, 1), "Milliseconds"),
+                    }
+                ),
             },
         )
         return response
