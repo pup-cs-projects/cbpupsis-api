@@ -14,7 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from cbpupsis_core import logged
 from cbpupsis_database.models.records_requests import RecordsRequest
 from cbpupsis_shared.domains.audit import client as audit
-from cbpupsis_shared.domains.auth.exceptions import ResourceNotFoundError
+from cbpupsis_shared.domains.auth.exceptions import (
+    InsufficientRoleError,
+    ResourceNotFoundError,
+)
 from cbpupsis_shared.domains.billing import client as billing
 from cbpupsis_shared.domains.curriculum import client as curriculum
 from cbpupsis_shared.domains.grading import client as grading
@@ -264,7 +267,7 @@ async def decide_request(
 ) -> AdminRecordsRequestRead:
     """Issue (only when clearance has zero open holds) or reject a records request."""
     if position not in {"registrar", "superadmin"}:
-        raise ResourceNotFoundError
+        raise InsufficientRoleError
 
     row = await repository.get_by_id(db, request_id, lock=True)
     if row is None:

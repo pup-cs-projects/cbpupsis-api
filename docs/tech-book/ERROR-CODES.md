@@ -10,8 +10,8 @@ Add the row in the same commit as the code that raises it.
 
 | | |
 |---|---|
-| **Last updated** | 2026-12-05 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, and `evaluations` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Last updated** | 2026-12-17 |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, and `records_requests` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
 
 ## Faculty evaluation (US-FORM-001)
 
@@ -100,6 +100,7 @@ the standard 403 missing-permission response.
 | 404 | `RESOURCE_NOT_FOUND` | Unknown request, non-owner student reading/downloading another student's request or document, non-student session on student records routes, or unknown verification code. |
 | 403 | `AUTH_INSUFFICIENT_ROLE` | Admin role lacks `ReadRecordsRequest` or `IssueRecords` (for example Finance on list/decide, or Dean/Chair on `PATCH`). |
 | 503 | `RECORDS_DOCUMENT_UNAVAILABLE` | PDF rendering failed or timed out while issuing the official document. |
+| 429 | `rate_limited` | More than ten `GET /api/v1/public/records/verify/{code}` checks per minute per IP. |
 
 ## Add and drop requests (US-ENRL-004)
 

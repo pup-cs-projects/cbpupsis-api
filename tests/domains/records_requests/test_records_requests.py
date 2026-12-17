@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from io import BytesIO
@@ -30,8 +31,10 @@ from cbpupsis_database.models.users import (
     UserProfile,
 )
 from cbpupsis_shared.domains.auth import service as auth_service
+from cbpupsis_shared.domains.auth.exceptions import InsufficientRoleError
 from cbpupsis_shared.domains.auth.security import totp_at
 from cbpupsis_shared.domains.iam import service as iam_service
+from cbpupsis_shared.domains.records_requests import service as records_service
 from cbpupsis_shared.domains.users import service as users_service
 from cbpupsis_shared.domains.users.constants import POSITION_GROUPS
 from scripts import seed_iam
@@ -641,6 +644,7 @@ async def test_ac_form_005_6_public_verify_minimal_fields_and_404(
 
     verify_missing = await client.get(f"{PUBLIC_VERIFY_URL}/unknown-code-1234567890")
     assert verify_missing.status_code == 404
+    assert verify_missing.json()["code"] == "RESOURCE_NOT_FOUND"
 
 
 async def test_ac_form_005_7_admin_role_scope_and_permissions(
@@ -770,3 +774,20 @@ async def test_ac_form_005_7_admin_role_scope_and_permissions(
     )
     assert reg_issue.status_code == 200
     assert reg_issue.json()["state"] == "ISSUED"
+
+
+async def test_ac_form_005_7_service_refuses_decision_from_non_registrar(
+    db: AsyncSession,
+) -> None:
+    """A non-Registrar position that somehow holds IssueRecords still gets 403."""
+    for position in ("dean", "chairperson", "finance"):
+        with pytest.raises(InsufficientRoleError):
+            await records_service.decide_request(
+                db,
+                request_id=uuid.uuid4(),
+                decision="ISSUE",
+                remarks=None,
+                reviewer_id=uuid.uuid4(),
+                position=position,
+                client_ip=None,
+            )
