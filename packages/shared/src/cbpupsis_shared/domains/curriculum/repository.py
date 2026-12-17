@@ -145,6 +145,25 @@ async def get_curriculum(
     return await db.get(Curriculum, curriculum_id)
 
 
+async def list_program_curricula(
+    db: AsyncSession, program_id: uuid.UUID
+) -> list[Curriculum]:
+    """List curriculum versions for a degree program.
+
+    SQL::
+
+        SELECT * FROM curricula WHERE program_id = :program_id
+        ORDER BY curriculum_year DESC, id DESC
+    """
+    return list(
+        await db.scalars(
+            select(Curriculum)
+            .where(Curriculum.program_id == program_id)
+            .order_by(Curriculum.curriculum_year.desc(), Curriculum.id.desc())
+        )
+    )
+
+
 async def get_prescribed_load(
     db: AsyncSession,
     *,

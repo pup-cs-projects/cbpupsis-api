@@ -115,6 +115,9 @@ def test_student_records_have_one_public_route_per_operation(app: FastAPI) -> No
         ("get", "/api/v1/student/standing-appeals"),
         ("post", "/api/v1/student/standing-appeals"),
         ("get", "/api/v1/student/standing-appeals/{appealId}"),
+        ("post", "/api/v1/student/grade-appeals"),
+        ("get", "/api/v1/student/grade-appeals/{appealId}"),
+        ("get", "/api/v1/student/petitions"),
         ("get", "/api/v1/student/enrollment/eligibility"),
         ("get", "/api/v1/student/me/dashboard"),
         ("get", "/api/v1/student/{student_id}/dashboard"),
@@ -137,6 +140,13 @@ def test_student_records_have_one_public_route_per_operation(app: FastAPI) -> No
         ("post", "/api/v1/student/schedule/google-calendar/authorization"),
         ("post", "/api/v1/student/schedule/google-calendar/callback"),
         ("post", "/api/v1/student/schedule/google-calendar/sync"),
+        ("post", "/api/v1/student/records-requests"),
+        ("get", "/api/v1/student/records-requests"),
+        ("get", "/api/v1/student/records-requests/{requestId}"),
+        ("get", "/api/v1/student/records-requests/{requestId}/document"),
+        ("post", "/api/v1/student/shift-requests"),
+        ("get", "/api/v1/student/shift-requests"),
+        ("get", "/api/v1/student/shift-requests/{request_id}"),
     }
 
 

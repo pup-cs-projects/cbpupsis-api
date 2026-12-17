@@ -61,6 +61,7 @@ from cbpupsis_shared.domains.enrollment.exceptions import (
     EnrollmentPeriodClosedError,
     EnrollmentSectionFullError,
     EnrollmentStandingBlockedError,
+    EnrollmentTransferredOutError,
     OverloadCapExceededError,
     OverloadNotEligibleError,
     RequestAlreadyDecidedError,
@@ -98,6 +99,7 @@ from cbpupsis_shared.domains.enrollment.schemas import (
     TermEnrollmentRead,
 )
 from cbpupsis_shared.domains.grading import client as grading
+from cbpupsis_shared.domains.records_requests import client as records_requests
 from cbpupsis_shared.domains.sections import client as sections
 from cbpupsis_shared.domains.users import client as users
 from cbpupsis_shared.outbox import publish_transactional
@@ -634,6 +636,8 @@ async def submit_enrollment(
             profile = await users.get_student_profile(db, student_id)
             if profile is None:
                 raise ResourceNotFoundError
+            if await records_requests.has_issued_honorable_dismissal(db, student_id):
+                raise EnrollmentTransferredOutError
 
             course_rows = await curriculum.active_curriculum_courses(
                 db,
@@ -1024,6 +1028,15 @@ async def list_overload_requests(
             college=college,
         )
     ]
+
+
+async def list_student_overload_requests(
+    db: AsyncSession, *, student_id: uuid.UUID
+) -> list[OverloadRequestRead]:
+    """Return only the overload requests ``student_id`` filed, newest first."""
+    return await _overload_request_reads(
+        db, await repository.list_student_overload_requests(db, student_id)
+    )
 
 
 async def decide_overload_request(
@@ -1861,3 +1874,20 @@ async def _decide_add_drop_request(
         raise ResourceNotFoundError
     [result] = await _admin_add_drop_request_reads(db, [refreshed])
     return result
+
+
+async def retention_report_counts(
+    db: AsyncSession,
+    *,
+    entry_year: int,
+    department: str | None = None,
+    college: str | None = None,
+) -> tuple[tuple[int, int, int, int], dict[uuid.UUID, int]]:
+    """Cohort size, movements, and enrolled count per term (US-RPT-002)."""
+    summary = await repository.retention_cohort_summary(
+        db, entry_year=entry_year, department=department, college=college
+    )
+    by_term = await repository.retention_enrolled_by_term(
+        db, entry_year=entry_year, department=department, college=college
+    )
+    return summary, by_term

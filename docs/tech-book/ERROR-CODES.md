@@ -11,7 +11,7 @@ Add the row in the same commit as the code that raises it.
 | | |
 |---|---|
 | **Last updated** | 2026-12-17 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, and `academic_calendar` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, `academic_calendar`, `grade_appeals`, `shift_requests`, and `records_requests` in `packages/shared`; `items`, `student_profile`, and `petitions` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
 
 ## Faculty evaluation (US-FORM-001)
 
@@ -23,6 +23,40 @@ Add the row in the same commit as the code that raises it.
 
 Registrar and Finance hold no `ReadAllFacultyEvaluation`, so the admin results endpoint
 answers them 403 `AUTH_INSUFFICIENT_ROLE`. Session and MFA contracts also apply.
+
+## Shift requests (US-FORM-004)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 409 | `SHIFT_HOLD_OPEN` | The student has one or more unresolved holds blocking a shift filing. `details.holds` lists the open holds. |
+| 409 | `SHIFT_REQUEST_ALREADY_OPEN` | The student already has an open shift request (`PENDING_RELEASE`, `PENDING_ACCEPTANCE`, or `PENDING_REGISTRAR`). `details` includes `requestId` and `state`. |
+| 409 | `APPROVAL_OUT_OF_ORDER` | Decision attempted at the wrong workflow step or by a Dean outside that step's college. |
+| 409 | `REQUEST_ALREADY_DECIDED` | Decision attempted on an already applied or rejected shift request. |
+| 422 | `DECISION_REMARKS_REQUIRED` | Rejection attempted without non-blank remarks. |
+| 404 | `RESOURCE_NOT_FOUND` | Unknown target program, another student's shift request, or a request outside the Dean's college scope. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Missing `ReadShiftRequest` / `DecideShiftRequest`, Chair attempting a `PATCH`, Registrar attempting `RELEASE` or `ACCEPT`, or student calling admin shift routes. |
+
+## Petitions list (US-FORM-003)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_INPUT` | `GET /api/v1/student/petitions` got an unknown `kind` or `status`, a `limit` outside 1 to 50, or a negative `offset`. Returns `field`, and `allowed` for `kind` and `status`. A kind whose owning domain is not on `dev` yet is unknown. |
+
+The list answers only the caller's own requests, so it has no 404. Missing
+`ReadOwnPetition` is the standard 403 missing-permission response.
+
+## Grade appeals (US-FORM-002)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 404 | `RESOURCE_NOT_FOUND` | Existing shared code: the section has no posted final grade of the caller's, the appeal belongs to another student, the faculty member is not the faculty of record, or the appeal is not escalated or is outside the Chair's department. Nothing is saved. |
+| 413 | `FILE_TOO_LARGE` | The evidence file is over 5 MB. Returns `field: "file"`, `acceptedFormats`, and `maxBytes`. Nothing is saved. |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | The evidence content is not a valid PDF, JPEG, or PNG (the file name and declared type are ignored). Same extra fields as above. Nothing is saved. |
+| 422 | `VALIDATION_ERROR` | The reason is empty or over 4000 characters. Returns `field: "reason"`. Nothing is saved. |
+| 409 | `GRADE_APPEAL_ALREADY_OPEN` | An appeal for the same grade is still `PENDING_FACULTY` or `PENDING_CHAIR`. Returns `appealId` of the open appeal. |
+| 409 | `REQUEST_ALREADY_DECIDED` | The appeal is already approved or rejected, or (for the faculty member) it was already escalated to the Chair. |
+| 422 | `DECISION_REMARKS_REQUIRED` | A faculty member or Chair rejected an appeal without nonblank remarks. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Existing shared code: a Dean or Registrar attempted `PATCH /api/v1/admin/grade-appeals/{appealId}`, or an admin position without `ReadGradeAppeal` opened the list. |
 
 ## Correction of Entry (US-FAC-002)
 
@@ -79,6 +113,7 @@ private/no-store. See [STUDENT-GRADES.md](STUDENT-GRADES.md).
 | 409 | `ENROLL_FINANCIAL_HOLD` | An unresolved financial hold blocks submission. `details` includes the office and outstanding amount. |
 | 409 | `ENROLL_HOLD_ACTIVE` | An unresolved administrative or disciplinary hold blocks submission. `details` includes the office and hold type. |
 | 409 | `ENROLL_STANDING_BLOCKED` | Stored College Dropping or University Dismissal standing blocks submission. |
+| 409 | `ENROLL_TRANSFERRED_OUT` | Enrollment is blocked because a Certificate of Honorable Dismissal has already been issued for the student. |
 | 409 | `ENROLL_SECTION_FULL` | A selected section had no seat at commit time. `details` includes the section id. |
 | 422 | `DECISION_REMARKS_REQUIRED` | A Dean rejected an overload request without non-blank remarks. |
 | 409 | `REQUEST_ALREADY_DECIDED` | An overload request already has an approved or rejected decision. |
@@ -87,6 +122,19 @@ private/no-store. See [STUDENT-GRADES.md](STUDENT-GRADES.md).
 standing, and missing curriculum load as `isEligible: false` reasons in a 200
 response. Those are state, not request errors. Missing `ReadEnrollment` remains
 the standard 403 missing-permission response.
+
+## Records requests (US-FORM-005)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 409 | `RECORDS_CLEARANCE_INCOMPLETE` | The Registrar attempted to issue a transcript or honorable dismissal while the student has open holds; `details.holds[]` lists each open hold. |
+| 409 | `REQUEST_ALREADY_DECIDED` | The records request has already been issued or rejected. |
+| 409 | `RECORDS_DOCUMENT_NOT_ISSUED` | A student attempted to download a document for a request that has not been issued. |
+| 422 | `DECISION_REMARKS_REQUIRED` | The Registrar rejected a records request without non-blank remarks. |
+| 404 | `RESOURCE_NOT_FOUND` | Unknown request, non-owner student reading/downloading another student's request or document, non-student session on student records routes, or unknown verification code. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Admin role lacks `ReadRecordsRequest` or `IssueRecords` (for example Finance on list/decide, or Dean/Chair on `PATCH`). |
+| 503 | `RECORDS_DOCUMENT_UNAVAILABLE` | PDF rendering failed or timed out while issuing the official document. |
+| 429 | `rate_limited` | More than ten `GET /api/v1/public/records/verify/{code}` checks per minute per IP. |
 
 ## Add and drop requests (US-ENRL-004)
 
@@ -168,6 +216,17 @@ See [student account contracts and acceptance gates](STUDENT-ACCOUNT.md).
 | 409 | `FEE_STRUCTURE_IN_USE` | The fee structure cannot be modified because student assessments have already been generated for this term. |
 | 404 | `RESOURCE_NOT_FOUND` | Unknown academic term ID. |
 | 403 | — | Session lacks `ManageFeeStructure` permission (Registrar, Dean, or Chairperson). |
+
+## Academic performance reports (US-RPT-002)
+
+`GET /api/v1/admin/reports/grade-distribution`, `/standing`, `/retention`, and each `/export`.
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_INPUT` | A missing or malformed `termId`, `courseId`, or `entryYear`, or an export `format` other than `csv` or `pdf`. |
+| 404 | `RESOURCE_NOT_FOUND` | Unknown `termId`, `courseId`, or `programCode`. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Session lacks `ReadAcademicReport`, or is a Finance account. |
+| 200 | (none) | A group of 1 to 4 students has `count: null` and `suppressed: true` (AC-RPT-002.6). |
 
 ## Collection and revenue reports (US-RPT-003)
 

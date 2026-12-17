@@ -33,6 +33,7 @@ __all__ = [
     "create_term",
     "get_academic_term",
     "get_current_term",
+    "get_next_term",
     "get_term",
     "get_term_by_id",
     "get_term_periods",
@@ -48,6 +49,10 @@ __all__ = [
 
 async def get_current_term(db: AsyncSession) -> AcademicTermRead | None:
     return await service.get_current_term(db)
+
+
+async def get_next_term(db: AsyncSession) -> AcademicTermRead | None:
+    return await service.get_next_term(db)
 
 
 async def list_all_terms(db: AsyncSession) -> list[AcademicTermRead]:

@@ -335,6 +335,26 @@ async def list_overload_requests(db: AsyncSession) -> list[OverloadRequest]:
     )
 
 
+async def list_student_overload_requests(
+    db: AsyncSession, student_id: uuid.UUID
+) -> list[OverloadRequest]:
+    """List the overload requests one student filed, newest first.
+
+    SQL::
+
+        SELECT * FROM overload_requests WHERE student_id = :student_id
+        ORDER BY created_at DESC, id DESC;
+    """
+    return list(
+        await db.scalars(
+            select(OverloadRequest)
+            .where(OverloadRequest.student_id == student_id)
+            .order_by(OverloadRequest.created_at.desc(), OverloadRequest.id.desc())
+            .execution_options(populate_existing=True)
+        )
+    )
+
+
 async def get_overload_request_for_update(
     db: AsyncSession,
     *,
@@ -1176,3 +1196,123 @@ async def list_term_course_enrollments(
         stmt = stmt.where(TermEnrollment.student_id == student_id)
     result = await db.execute(stmt)
     return list(result.mappings().all())
+
+
+def _scope_filters(
+    parts: list[str],
+    params: dict[str, object],
+    department: str | None,
+    college: str | None,
+) -> None:
+    if department:
+        parts.append("  AND p.department = :department")
+        params["department"] = department
+    if college:
+        parts.append("  AND p.college = :college")
+        params["college"] = college
+
+
+async def retention_cohort_summary(
+    db: AsyncSession,
+    *,
+    entry_year: int,
+    department: str | None = None,
+    college: str | None = None,
+) -> tuple[int, int, int, int]:
+    """Size an entry-year cohort and count who shifted, dropped, or graduated.
+
+    The cohort is every student whose student number starts with the entry
+    year. Returns ``(cohort, shifted, dropped, graduated)``.
+
+    SQL::
+
+        SELECT COUNT(*),
+               SUM(CASE WHEN upper(sp.admission_status) = 'SHIFTEE' THEN 1 ELSE 0 END),
+               SUM(CASE WHEN lower(sp.enrollment_status) = 'graduated' THEN 0
+                        WHEN lower(sp.enrollment_status) IN
+                             ('dropped', 'withdrawn', 'dismissed') THEN 1
+                        WHEN EXISTS (SELECT 1 FROM academic_standing s
+                                     WHERE s.student_id = sp.user_id
+                                       AND upper(s.standing) IN
+                                       ('COLLEGE DROPPING', 'UNIVERSITY DISMISSAL'))
+                        THEN 1 ELSE 0 END),
+               SUM(CASE WHEN lower(sp.enrollment_status) = 'graduated'
+                        THEN 1 ELSE 0 END)
+        FROM student_profiles sp
+        JOIN programs p ON p.id = sp.program_id
+        WHERE sp.student_number LIKE :prefix
+          AND (:department IS NULL OR p.department = :department)
+          AND (:college IS NULL OR p.college = :college);
+    """
+    parts = [
+        "SELECT COUNT(*) AS cohort,",
+        "  SUM(CASE WHEN upper(sp.admission_status) = 'SHIFTEE'",
+        "      THEN 1 ELSE 0 END) AS shifted,",
+        "  SUM(CASE WHEN lower(sp.enrollment_status) = 'graduated' THEN 0",
+        "      WHEN lower(sp.enrollment_status) IN",
+        "           ('dropped', 'withdrawn', 'dismissed') THEN 1",
+        "      WHEN EXISTS (SELECT 1 FROM academic_standing s",
+        "                   WHERE s.student_id = sp.user_id",
+        "                     AND upper(s.standing) IN",
+        "                     ('COLLEGE DROPPING', 'UNIVERSITY DISMISSAL'))",
+        "      THEN 1 ELSE 0 END) AS dropped,",
+        "  SUM(CASE WHEN lower(sp.enrollment_status) = 'graduated'",
+        "      THEN 1 ELSE 0 END) AS graduated",
+        "FROM student_profiles sp",
+        "JOIN programs p ON p.id = sp.program_id",
+        "WHERE sp.student_number LIKE :prefix",
+    ]
+    params: dict[str, object] = {"prefix": f"{entry_year}-%"}
+    _scope_filters(parts, params, department, college)
+    row = (await db.execute(text("\n".join(parts)), params)).one()
+    return (
+        int(row.cohort or 0),
+        int(row.shifted or 0),
+        int(row.dropped or 0),
+        int(row.graduated or 0),
+    )
+
+
+async def retention_enrolled_by_term(
+    db: AsyncSession,
+    *,
+    entry_year: int,
+    department: str | None = None,
+    college: str | None = None,
+) -> dict[uuid.UUID, int]:
+    """Count an entry-year cohort's active term enrollments per term.
+
+    SQL::
+
+        SELECT te.academic_term_id, COUNT(DISTINCT te.student_id)
+        FROM term_enrollments te
+        JOIN student_profiles sp ON sp.user_id = te.student_id
+        JOIN programs p ON p.id = sp.program_id
+        WHERE sp.student_number LIKE :prefix
+          AND lower(te.enrollment_status) IN (:active)
+          AND (:department IS NULL OR p.department = :department)
+          AND (:college IS NULL OR p.college = :college)
+        GROUP BY te.academic_term_id;
+    """
+    parts = [
+        "SELECT te.academic_term_id AS term_id,",
+        "       COUNT(DISTINCT te.student_id) AS n",
+        "FROM term_enrollments te",
+        "JOIN student_profiles sp ON sp.user_id = te.student_id",
+        "JOIN programs p ON p.id = sp.program_id",
+        "WHERE sp.student_number LIKE :prefix",
+        "  AND lower(te.enrollment_status) IN :active",
+    ]
+    params: dict[str, object] = {
+        "prefix": f"{entry_year}-%",
+        "active": sorted({s.lower() for s in ACTIVE_TERM_ENROLLMENT_STATUSES}),
+    }
+    _scope_filters(parts, params, department, college)
+    parts.append("GROUP BY te.academic_term_id")
+    stmt = (
+        text("\n".join(parts))
+        .bindparams(bindparam("active", expanding=True))
+        .columns(term_id=Uuid)
+    )
+    result = await db.execute(stmt, params)
+    return {row.term_id: int(row.n) for row in result}
