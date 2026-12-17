@@ -94,7 +94,7 @@ ADMIN_POSITION_POLICIES: dict[str, tuple[str, ...]] = {
         "ShiftRequestAdmin",
         "GradeAppealReader",
     ),
-    "finance": (FEE_STRUCTURE_ADMIN,),
+    "finance": (FEE_STRUCTURE_ADMIN, "FinancialReportReader"),
 }
 
 SUPERADMIN_ACTIONS = frozenset(

@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from cbpupsis_shared.domains.billing import service
+from cbpupsis_shared.domains.billing import reporting, service
 from cbpupsis_shared.domains.billing.account import read_account, read_payments
 from cbpupsis_shared.domains.billing.assessment import (
     AssessmentCourse,
@@ -35,6 +35,7 @@ from cbpupsis_shared.domains.billing.provider import (
     PaymentGateway,
     XenditGateway,
 )
+from cbpupsis_shared.domains.billing.reporting import FEE_TYPES as REPORT_FEE_TYPES
 from cbpupsis_shared.domains.billing.schemas import (
     HoldRead,
     PaymentCreate,
@@ -43,11 +44,13 @@ from cbpupsis_shared.domains.billing.schemas import (
     PaymentRead,
     ReconciliationResult,
     StudentBillingAccountRead,
+    TermProgramCollection,
     XenditWebhook,
 )
 from cbpupsis_shared.domains.users.schemas import StudentProfileRead
 
 __all__ = [
+    "REPORT_FEE_TYPES",
     "AssessmentCourse",
     "AssessmentInputs",
     "AssessmentInvalid",
@@ -69,6 +72,7 @@ __all__ = [
     "ReconciliationResult",
     "StoredAssessment",
     "StudentBillingAccountRead",
+    "TermProgramCollection",
     "WebhookSignatureInvalidError",
     "XenditGateway",
     "XenditWebhook",
@@ -86,6 +90,7 @@ __all__ = [
     "read_stored_assessment",
     "reconcile_payments",
     "stage_assessment",
+    "term_program_collections",
     "valid_webhook_token",
     "webhook_timestamp_is_fresh",
 ]
@@ -145,3 +150,10 @@ read_payment = service.read_payment
 reconcile_payments = service.reconcile_payments
 valid_webhook_token = service.valid_webhook_token
 webhook_timestamp_is_fresh = service.webhook_timestamp_is_fresh
+
+
+async def term_program_collections(
+    db: AsyncSession, term_ids: list[uuid.UUID]
+) -> list[TermProgramCollection]:
+    """Billing totals per term and program, totals only (US-RPT-003)."""
+    return await reporting.term_program_collections(db, term_ids)

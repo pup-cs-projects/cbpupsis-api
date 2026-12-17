@@ -11,6 +11,7 @@ VALID_GROUP_BY: frozenset[str] = frozenset(
 VALID_EXPORT_FORMATS: frozenset[str] = frozenset({"csv", "pdf"})
 
 READ_ACADEMIC_REPORT = "ReadAcademicReport"
+READ_FINANCIAL_REPORT = "ReadFinancialReport"
 
 #: Groups smaller than this show no counts (AC-RPT-002.6), so no one student can
 #: be singled out from an aggregate.
