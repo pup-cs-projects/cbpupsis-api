@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from cbpupsis_shared.domains.billing import service
+from cbpupsis_shared.domains.billing import reporting, service
 from cbpupsis_shared.domains.billing.account import read_account, read_payments
 from cbpupsis_shared.domains.billing.assessment import (
     AssessmentCourse,
@@ -36,6 +36,7 @@ from cbpupsis_shared.domains.billing.provider import (
     PaymentGateway,
     XenditGateway,
 )
+from cbpupsis_shared.domains.billing.reporting import FEE_TYPES as REPORT_FEE_TYPES
 from cbpupsis_shared.domains.billing.schemas import (
     HoldRead,
     PaymentCreate,
@@ -44,10 +45,13 @@ from cbpupsis_shared.domains.billing.schemas import (
     PaymentRead,
     ReconciliationResult,
     StudentBillingAccountRead,
+    TermProgramCollection,
     XenditWebhook,
 )
+from cbpupsis_shared.domains.users.schemas import StudentProfileRead
 
 __all__ = [
+    "REPORT_FEE_TYPES",
     "AssessmentCourse",
     "AssessmentInputs",
     "AssessmentInvalid",
@@ -69,6 +73,7 @@ __all__ = [
     "ReconciliationResult",
     "StoredAssessment",
     "StudentBillingAccountRead",
+    "TermProgramCollection",
     "WebhookSignatureInvalidError",
     "XenditGateway",
     "XenditWebhook",
@@ -77,6 +82,7 @@ __all__ = [
     "get_receipt_payment",
     "get_student_billing",
     "get_student_holds",
+    "get_student_holds_read_only",
     "get_total_outstanding_balance",
     "process_xendit_webhook",
     "read_account",
@@ -86,6 +92,7 @@ __all__ = [
     "reconcile_payments",
     "stage_assessment",
     "sweep_overdue_accounts",
+    "term_program_collections",
     "valid_webhook_token",
     "webhook_timestamp_is_fresh",
 ]
@@ -120,6 +127,24 @@ async def get_student_holds(
     )
 
 
+async def get_student_holds_read_only(
+    db: AsyncSession,
+    *,
+    student_id: uuid.UUID,
+    profile: StudentProfileRead | None,
+    current_term_id: uuid.UUID | None,
+    as_of: datetime | None = None,
+) -> list[HoldRead]:
+    """Holds for a read-only page: no lock, no write, same data."""
+    return await service.get_student_holds_read_only(
+        db,
+        student_id=student_id,
+        profile=profile,
+        current_term_id=current_term_id,
+        as_of=as_of,
+    )
+
+
 create_payment = service.create_payment
 get_receipt_payment = service.get_receipt_payment
 process_xendit_webhook = service.process_xendit_webhook
@@ -127,3 +152,10 @@ read_payment = service.read_payment
 reconcile_payments = service.reconcile_payments
 valid_webhook_token = service.valid_webhook_token
 webhook_timestamp_is_fresh = service.webhook_timestamp_is_fresh
+
+
+async def term_program_collections(
+    db: AsyncSession, term_ids: list[uuid.UUID]
+) -> list[TermProgramCollection]:
+    """Billing totals per term and program, totals only (US-RPT-003)."""
+    return await reporting.term_program_collections(db, term_ids)

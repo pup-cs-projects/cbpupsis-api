@@ -82,6 +82,10 @@ PERMISSIONS: list[tuple[str, str]] = [
     ("CreatePayment", "Create an exactly-once payment for your own account"),
     ("ReadPayment", "Read and download receipts for your own payments"),
     ("ReadEnrollmentReport", "Read enrollment counts and statistics report"),
+    (
+        "ReadAcademicReport",
+        "Read grade distribution, standing, and retention reports in your scope",
+    ),
     ("ReadEnrollment", "Read your own enrollment eligibility and unit ceiling"),
     ("ReadCatalog", "Read courses, curricula, and sections within your Admin scope"),
     (
@@ -117,6 +121,10 @@ PERMISSIONS: list[tuple[str, str]] = [
         "Create and update term fee structures and payment plans",
     ),
     (
+        "ReadFinancialReport",
+        "Read collection and revenue totals by term and program",
+    ),
+    (
         "CreateFacultyEvaluation",
         "Submit one anonymous evaluation for each of your enrolled sections",
     ),
@@ -130,6 +138,39 @@ PERMISSIONS: list[tuple[str, str]] = [
     ("CreateStandingAppeal", "File an appeal against your academic standing"),
     ("ReadStandingAppeal", "Read academic standing appeals within your scope"),
     ("DecideStandingAppeal", "Grant or deny an in-scope academic standing appeal"),
+    (
+        "CreateRecordsRequest",
+        "File and read your own transcript or honorable dismissal requests",
+    ),
+    (
+        "ReadRecordsRequest",
+        "Read records requests within your administrative scope",
+    ),
+    (
+        "IssueRecords",
+        "Issue or reject student transcript and honorable dismissal requests",
+    ),
+    ("CreateShiftRequest", "File your own program shift request"),
+    ("ReadShiftRequest", "Read program shift requests within your Admin scope"),
+    (
+        "DecideShiftRequest",
+        "Release, accept, apply, or reject an in-scope shift request",
+    ),
+    ("CreateGradeAppeal", "File and read your own grade appeals"),
+    ("ReadOwnPetition", "List every request and petition you have filed"),
+    (
+        "DecideGradeAppeal",
+        "Approve or reject grade appeals on the sections you teach",
+    ),
+    ("ReadGradeAppeal", "Read escalated grade appeals within your scope"),
+    (
+        "DecideEscalatedGradeAppeal",
+        "Approve or reject an escalated grade appeal in your department",
+    ),
+    (
+        "ManageAcademicCalendar",
+        "Create, edit, and extend term dates, periods, and holidays",
+    ),
 ]
 
 #: Policies as reusable bundles of the permissions above. name -> [actions]
@@ -160,6 +201,7 @@ POLICIES: dict[str, list[str]] = {
     "AssessmentReader": ["ReadAssessment"],
     "PaymentAuthor": ["CreatePayment", "ReadPayment"],
     "EnrollmentReportReader": ["ReadEnrollmentReport"],
+    "AcademicReportReader": ["ReadAcademicReport"],
     "EnrollmentReader": ["ReadEnrollment"],
     "CatalogReader": ["ReadCatalog"],
     "CatalogAdmin": ["ReadCatalog", "ManageCatalog", "ApproveSubstitution"],
@@ -176,6 +218,7 @@ POLICIES: dict[str, list[str]] = {
     "IncompleteCompletionAuthor": ["CreateIncompleteCompletion"],
     "IncompleteCompletionAdmin": ["ApproveIncompleteCompletion"],
     "FeeStructureAdmin": ["ManageFeeStructure"],
+    "FinancialReportReader": ["ReadFinancialReport"],
     "ProfileAuthor": ["ReadProfile", "UpdateProfile"],
     "FacultyEvaluationAuthor": ["CreateFacultyEvaluation"],
     "FacultyEvaluationReader": ["ReadAllFacultyEvaluation"],
@@ -183,6 +226,18 @@ POLICIES: dict[str, list[str]] = {
     "StandingAppealAuthor": ["CreateStandingAppeal", "ReadStandingAppeal"],
     "StandingAppealReader": ["ReadStandingAppeal"],
     "StandingAppealAdmin": ["ReadStandingAppeal", "DecideStandingAppeal"],
+    "RecordsRequestAuthor": ["CreateRecordsRequest"],
+    "RecordsRequestReader": ["ReadRecordsRequest"],
+    "RecordsRequestAdmin": ["ReadRecordsRequest", "IssueRecords"],
+    "ShiftRequestAuthor": ["CreateShiftRequest"],
+    "ShiftRequestReader": ["ReadShiftRequest"],
+    "ShiftRequestAdmin": ["ReadShiftRequest", "DecideShiftRequest"],
+    "GradeAppealAuthor": ["CreateGradeAppeal"],
+    "PetitionReader": ["ReadOwnPetition"],
+    "FacultyGradeAppealAdmin": ["DecideGradeAppeal"],
+    "GradeAppealReader": ["ReadGradeAppeal"],
+    "GradeAppealAdmin": ["ReadGradeAppeal", "DecideEscalatedGradeAppeal"],
+    "AcademicCalendarAdmin": ["ManageAcademicCalendar"],
 }
 
 #: Policies reserved for the separate Superadmin role. They are seeded now
@@ -211,9 +266,28 @@ GROUPS: dict[str, list[str]] = {
     ],
     # Split admin position groups with their distinct policies (BR-AUTH-005):
     ADVISOR_GROUP: ["AdvisingRecordReader"],
-    CHAIR_GROUP: ["CourseSectionModerator", "StandingAppealReader"],
-    DEAN_GROUP: ["CurriculumModerator", "StandingAppealAdmin"],
-    REGISTRAR_GROUP: ["GradeModerator", "StandingAppealReader"],
+    CHAIR_GROUP: [
+        "CourseSectionModerator",
+        "StandingAppealReader",
+        "RecordsRequestReader",
+        "ShiftRequestReader",
+        "GradeAppealAdmin",
+    ],
+    DEAN_GROUP: [
+        "CurriculumModerator",
+        "StandingAppealAdmin",
+        "RecordsRequestReader",
+        "ShiftRequestAdmin",
+        "GradeAppealReader",
+    ],
+    REGISTRAR_GROUP: [
+        "GradeModerator",
+        "StandingAppealReader",
+        "RecordsRequestAdmin",
+        "ShiftRequestAdmin",
+        "GradeAppealReader",
+        "AcademicCalendarAdmin",
+    ],
     FINANCE_GROUP: ["BillingAdmin"],
     # Admin is one authenticated role whose position controls data scope. Its
     # product permissions (Home, Calendar, Courses, Enrollment) will be attached
@@ -226,6 +300,7 @@ GROUPS: dict[str, list[str]] = {
         "GradeCorrectionAuthor",
         "ProfileAuthor",
         "IncompleteCompletionAuthor",
+        "FacultyGradeAppealAdmin",
     ],
     # Superadmin-created student accounts join this group.
     STUDENT_GROUP: [
@@ -243,6 +318,10 @@ GROUPS: dict[str, list[str]] = {
         "FacultyEvaluationAuthor",
         "AcademicStandingReader",
         "StandingAppealAuthor",
+        "RecordsRequestAuthor",
+        "ShiftRequestAuthor",
+        "GradeAppealAuthor",
+        "PetitionReader",
     ],
     SUPERADMIN_GROUP: list(POLICIES),
 }
