@@ -628,6 +628,33 @@
         }
       }
     },
+    "/api/v1/academic-calendar/terms": {
+      "get": {
+        "tags": [
+          "academic-calendar"
+        ],
+        "summary": "Read Current And Next Terms",
+        "description": "The current and next term's dates, periods, and holidays (US-ACAD-003).\n\nOpen to every signed-in role. Dates are Philippine dates; each end date is\ninclusive through 23:59:59 Asia/Manila, and `startsAt`/`endsAt` give the UTC\ninstants.",
+        "operationId": "get_academic_calendar_terms",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentCalendarRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/student/login": {
       "post": {
         "tags": [
@@ -6415,6 +6442,199 @@
         }
       }
     },
+    "/api/v1/admin/academic-calendar/terms": {
+      "get": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "List Terms",
+        "description": "Every term's calendar, current first, then newest first. Any admin.",
+        "operationId": "list_admin_academic_calendar_terms",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "Create Term",
+        "description": "Save a new term's calendar. Dates are checked for order; one audit row.",
+        "operationId": "create_admin_academic_calendar_term",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermCalendarWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarRead"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the caller is not the Registrar."
+          },
+          "409": {
+            "description": "CALENDAR_PERIOD_CLOSED: a period that already ended would change. CALENDAR_TERM_ALREADY_EXISTS: the year and semester are taken."
+          },
+          "422": {
+            "description": "CALENDAR_DATES_OUT_OF_ORDER: `details.fields` names the two dates. VALIDATION_ERROR: a blank reason or a missing REGULAR period."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/academic-calendar/terms/{term_id}": {
+      "put": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "Update Term",
+        "description": "Replace a term's calendar. A period that already ended cannot change.",
+        "operationId": "update_admin_academic_calendar_term",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Term Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermCalendarWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the caller is not the Registrar."
+          },
+          "409": {
+            "description": "CALENDAR_PERIOD_CLOSED: a period that already ended would change. CALENDAR_TERM_ALREADY_EXISTS: the year and semester are taken."
+          },
+          "422": {
+            "description": "CALENDAR_DATES_OUT_OF_ORDER: `details.fields` names the two dates. VALIDATION_ERROR: a blank reason or a missing REGULAR period."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/academic-calendar/terms/{term_id}/extensions": {
+      "post": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "Extend Period",
+        "description": "Move an open period's end, for example after a class suspension.\n\nThe new end applies at once; the reason is kept in the audit trail.",
+        "operationId": "extend_admin_academic_calendar_period",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Term Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodExtensionWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the caller is not the Registrar."
+          },
+          "409": {
+            "description": "CALENDAR_PERIOD_CLOSED: a period that already ended would change. CALENDAR_TERM_ALREADY_EXISTS: the year and semester are taken."
+          },
+          "422": {
+            "description": "CALENDAR_DATES_OUT_OF_ORDER: `details.fields` names the two dates. VALIDATION_ERROR: a blank reason or a missing REGULAR period."
+          }
+        }
+      }
+    },
     "/api/v1/admin/standing-appeals": {
       "get": {
         "tags": [
@@ -9610,6 +9830,18 @@
             ],
             "title": "Regular Enrollment End"
           },
+          "late_enrollment_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Enrollment Start"
+          },
           "late_enrollment_end": {
             "anyOf": [
               {
@@ -9645,6 +9877,18 @@
               }
             ],
             "title": "Grade Submission Deadline"
+          },
+          "final_exams_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Exams Start"
           }
         },
         "type": "object",
@@ -11304,6 +11548,18 @@
         ],
         "title": "Body_upload_student_avatar"
       },
+      "CalendarPeriod": {
+        "type": "string",
+        "enum": [
+          "EARLY",
+          "REGULAR",
+          "LATE",
+          "ADD_DROP",
+          "GRADE_SUBMISSION"
+        ],
+        "title": "CalendarPeriod",
+        "description": "Every period whose end an extension can move."
+      },
       "CalendarTargetRead": {
         "properties": {
           "year": {
@@ -12686,6 +12942,37 @@
           "term": "2025-2026-First Semester"
         }
       },
+      "CurrentCalendarRead": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TermCalendarRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TermCalendarRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "current",
+          "next"
+        ],
+        "title": "CurrentCalendarRead",
+        "description": "The current and next term for any signed-in user."
+      },
       "CurrentEnrollmentRead": {
         "properties": {
           "enrollmentId": {
@@ -13309,7 +13596,7 @@
             "title": "Holds"
           },
           "academicPeriod": {
-            "$ref": "#/components/schemas/EnrollmentPeriodRead"
+            "$ref": "#/components/schemas/cbpupsis_shared__domains__enrollment__schemas__EnrollmentPeriodRead"
           },
           "currentEnrollment": {
             "anyOf": [
@@ -13325,7 +13612,7 @@
           "addDropPeriod": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/EnrollmentPeriodRead"
+                "$ref": "#/components/schemas/cbpupsis_shared__domains__enrollment__schemas__EnrollmentPeriodRead"
               },
               {
                 "type": "null"
@@ -13376,30 +13663,40 @@
         ],
         "title": "EnrollmentEligibilityReason"
       },
-      "EnrollmentPeriodRead": {
+      "EnrollmentPeriodInput": {
         "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EnrollmentPeriodType"
+          },
           "start": {
             "type": "string",
-            "format": "date-time",
+            "format": "date",
             "title": "Start"
           },
           "end": {
             "type": "string",
-            "format": "date-time",
+            "format": "date",
             "title": "End"
-          },
-          "isOpen": {
-            "type": "boolean",
-            "title": "Isopen"
           }
         },
         "type": "object",
         "required": [
+          "type",
           "start",
-          "end",
-          "isOpen"
+          "end"
         ],
-        "title": "EnrollmentPeriodRead"
+        "title": "EnrollmentPeriodInput",
+        "description": "One enrollment period; both dates are inclusive."
+      },
+      "EnrollmentPeriodType": {
+        "type": "string",
+        "enum": [
+          "EARLY",
+          "REGULAR",
+          "LATE"
+        ],
+        "title": "EnrollmentPeriodType",
+        "description": "The three enrollment periods, in the order they must run."
       },
       "EnrollmentReportRead": {
         "properties": {
@@ -15120,6 +15417,72 @@
         ],
         "title": "HoldRead",
         "description": "A student administrative or financial hold."
+      },
+      "HolidayInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "start"
+        ],
+        "title": "HolidayInput",
+        "description": "One holiday; ``end`` is null for a single day."
+      },
+      "HolidayRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "start",
+          "end"
+        ],
+        "title": "HolidayRead"
       },
       "IncompleteCompletionDecisionRequest": {
         "properties": {
@@ -16889,6 +17252,32 @@
           "status"
         ],
         "title": "PaymentRead"
+      },
+      "PeriodExtensionWrite": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/CalendarPeriod"
+          },
+          "newEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Newend"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason",
+            "description": "Why the period is extended. Must not be blank."
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "newEnd",
+          "reason"
+        ],
+        "title": "PeriodExtensionWrite",
+        "description": "Move an open period's end date, for example after a typhoon suspension."
       },
       "PermissionCreate": {
         "properties": {
@@ -19226,6 +19615,233 @@
         ],
         "title": "SuperadminTokenPair"
       },
+      "TermCalendarList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TermCalendarRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "TermCalendarList"
+      },
+      "TermCalendarRead": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "academicYear": {
+            "type": "string",
+            "title": "Academicyear"
+          },
+          "semester": {
+            "type": "string",
+            "title": "Semester"
+          },
+          "isCurrent": {
+            "type": "boolean",
+            "title": "Iscurrent"
+          },
+          "termStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Termstart"
+          },
+          "termEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Termend"
+          },
+          "finalExamsStart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalexamsstart"
+          },
+          "enrollmentPeriods": {
+            "items": {
+              "$ref": "#/components/schemas/cbpupsis_shared__domains__academic_calendar__schemas__EnrollmentPeriodRead"
+            },
+            "type": "array",
+            "title": "Enrollmentperiods"
+          },
+          "addDropDeadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adddropdeadline"
+          },
+          "addDropDeadlineAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adddropdeadlineat"
+          },
+          "gradeSubmissionDeadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradesubmissiondeadline"
+          },
+          "gradeSubmissionDeadlineAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradesubmissiondeadlineat"
+          },
+          "holidays": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayRead"
+            },
+            "type": "array",
+            "title": "Holidays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "academicYear",
+          "semester",
+          "isCurrent",
+          "termStart",
+          "termEnd",
+          "finalExamsStart",
+          "enrollmentPeriods",
+          "addDropDeadline",
+          "addDropDeadlineAt",
+          "gradeSubmissionDeadline",
+          "gradeSubmissionDeadlineAt"
+        ],
+        "title": "TermCalendarRead",
+        "description": "One term's calendar, as every reader and the Registrar see it."
+      },
+      "TermCalendarWrite": {
+        "properties": {
+          "academicYear": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Academicyear",
+            "examples": [
+              "2026-2027"
+            ]
+          },
+          "semester": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Semester",
+            "examples": [
+              "FIRST"
+            ]
+          },
+          "isCurrent": {
+            "type": "boolean",
+            "title": "Iscurrent",
+            "description": "Mark this the current term; every other term is unmarked.",
+            "default": false
+          },
+          "termStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Termstart"
+          },
+          "termEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Termend"
+          },
+          "finalExamsStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Finalexamsstart"
+          },
+          "enrollmentPeriods": {
+            "items": {
+              "$ref": "#/components/schemas/EnrollmentPeriodInput"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Enrollmentperiods",
+            "description": "REGULAR is required; EARLY and LATE are optional."
+          },
+          "addDropDeadline": {
+            "type": "string",
+            "format": "date",
+            "title": "Adddropdeadline"
+          },
+          "gradeSubmissionDeadline": {
+            "type": "string",
+            "format": "date",
+            "title": "Gradesubmissiondeadline"
+          },
+          "holidays": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayInput"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Holidays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "academicYear",
+          "semester",
+          "termStart",
+          "termEnd",
+          "finalExamsStart",
+          "enrollmentPeriods",
+          "addDropDeadline",
+          "gradeSubmissionDeadline"
+        ],
+        "title": "TermCalendarWrite",
+        "description": "A whole term calendar, sent on create (POST) and on edit (PUT)."
+      },
       "TermRead": {
         "properties": {
           "id": {
@@ -20289,6 +20905,72 @@
         ],
         "title": "ProfileFieldEntry",
         "description": "One profile field with its value and self-service editability flag."
+      },
+      "cbpupsis_shared__domains__academic_calendar__schemas__EnrollmentPeriodRead": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EnrollmentPeriodType"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startsat"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Endsat"
+          },
+          "isOpen": {
+            "type": "boolean",
+            "title": "Isopen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "start",
+          "end",
+          "startsAt",
+          "endsAt",
+          "isOpen"
+        ],
+        "title": "EnrollmentPeriodRead"
+      },
+      "cbpupsis_shared__domains__enrollment__schemas__EnrollmentPeriodRead": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "isOpen": {
+            "type": "boolean",
+            "title": "Isopen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "isOpen"
+        ],
+        "title": "EnrollmentPeriodRead"
       }
     },
     "securitySchemes": {

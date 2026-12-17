@@ -14,6 +14,7 @@ from cbpupsis_core import logged
 from cbpupsis_core.config import settings
 from cbpupsis_core.events import Event
 from cbpupsis_core.exceptions import ConflictError, ForbiddenError, ValidationError
+from cbpupsis_shared.domains.academic_calendar import client as academic_calendar
 from cbpupsis_shared.domains.academics import client as academics
 from cbpupsis_shared.domains.academics.schemas import AcademicTermRead
 from cbpupsis_shared.domains.audit import client as audit
@@ -119,11 +120,11 @@ def _as_utc(value: datetime) -> datetime:
 
 
 def _enrollment_period(term: AcademicTermRead) -> tuple[datetime, datetime]:
-    start = term.early_enrollment_start or term.regular_enrollment_start
-    end = term.late_enrollment_end or term.regular_enrollment_end
-    if start is None or end is None:
+    # The academic calendar (US-ACAD-003) is the one source of the window.
+    window = academic_calendar.enrollment_window(term)
+    if window is None:
         raise ResourceNotFoundError
-    return _as_utc(start), _as_utc(end)
+    return window
 
 
 def _term_type(term: AcademicTermRead) -> str:
@@ -1263,14 +1264,13 @@ async def file_add_drop_request(
     if term is None:
         raise ResourceNotFoundError
 
-    period_start = term.regular_enrollment_start or term.early_enrollment_start
-    period_end = term.add_drop_deadline
-    if period_start is None or period_end is None:
+    # The academic calendar (US-ACAD-003) is the one source of the window.
+    window = academic_calendar.add_drop_window(term)
+    if window is None:
         raise ResourceNotFoundError
-    start_utc = _as_utc(period_start)
-    end_utc = _as_utc(period_end)
+    start_utc, end_utc = window
     now = _as_utc(as_of or datetime.now(UTC))
-    if not (start_utc <= now <= end_utc):
+    if not academic_calendar.is_open(window, now):
         raise AddDropPeriodClosedError(
             period_start=start_utc.isoformat(),
             period_end=end_utc.isoformat(),

@@ -12,19 +12,25 @@ from cbpupsis_shared.domains.academics.schemas import (
     AcademicEventRead,
     AcademicPeriodRead,
     AcademicTermRead,
+    HolidayRead,
 )
 from cbpupsis_shared.domains.academics.service import (
     correction_window_terms,
+    create_term,
     holidays,
+    next_term,
     record_terms,
     resolve_term,
+    update_term,
 )
 
 __all__ = [
     "AcademicEventRead",
     "AcademicPeriodRead",
     "AcademicTermRead",
+    "HolidayRead",
     "correction_window_terms",
+    "create_term",
     "get_academic_term",
     "get_current_term",
     "get_term",
@@ -33,8 +39,10 @@ __all__ = [
     "holidays",
     "list_all_terms",
     "list_upcoming_events",
+    "next_term",
     "record_terms",
     "resolve_term",
+    "update_term",
 ]
 
 

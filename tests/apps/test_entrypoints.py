@@ -45,12 +45,22 @@ EXPECTED_PREFIXES: dict[str, set[str]] = {
         "auth",
         "users",
         "notifications",
+        "academic-calendar",
         "items",
         "student",
         "public",
     },
-    "faculty": {"auth", "users", "notifications", "faculty"},
-    "admin": {"auth", "users", "notifications", "admin", "superadmin", "iam", "audit"},
+    "faculty": {"auth", "users", "notifications", "academic-calendar", "faculty"},
+    "admin": {
+        "auth",
+        "users",
+        "notifications",
+        "academic-calendar",
+        "admin",
+        "superadmin",
+        "iam",
+        "audit",
+    },
 }
 
 
