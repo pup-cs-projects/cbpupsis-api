@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from cbpupsis_core.events import Event
 from cbpupsis_shared.domains.audit import client as audit
+from cbpupsis_shared.domains.billing import repository
 from cbpupsis_shared.domains.billing.constants import (
     LATE_PAYMENT_FINE,
     LATE_PAYMENT_RULE,
@@ -74,3 +75,26 @@ async def stage_overdue(db, row, *, as_of: datetime | None = None) -> None:
             ),
         )
     await db.flush()
+
+
+async def sweep_overdue_accounts(db, *, as_of: datetime | None = None) -> int:
+    """Daily job: stage the overdue notice for every account that now owes one.
+
+    One transaction per account, so one bad row cannot hold back the rest.
+    ``overdue_notified_at`` makes a rerun on the same day a no-op. Returns how
+    many accounts were notified.
+    """
+    now = as_of or datetime.now(UTC)
+    today = now.astimezone(MANILA).date()
+    notified = 0
+    for account_id in await repository.list_overdue_unnotified_account_ids(
+        db, before=today
+    ):
+        row = await repository.lock_billing_account(db, account_id)
+        if row is None or row.overdue_notified_at is not None:
+            await db.rollback()
+            continue
+        await stage_overdue(db, row, as_of=now)
+        notified += row.overdue_notified_at is not None
+        await db.commit()
+    return notified

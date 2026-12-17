@@ -49,6 +49,7 @@ from cbpupsis_shared.outbox.store import (
     mark_dispatched,
     mark_failed,
     pending_stats,
+    publish_once,
     publish_transactional,
     start_attempt,
 )
@@ -69,6 +70,7 @@ __all__ = [
     "notify_wakeup",
     "nudge_worker",
     "pending_stats",
+    "publish_once",
     "publish_transactional",
     "start_attempt",
 ]

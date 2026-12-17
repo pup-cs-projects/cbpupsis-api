@@ -631,9 +631,12 @@ async def test_ac_fin_001_7_outbox_worker_delivers_one_notice(
     db, account, drain_outbox, monkeypatch
 ):
     sender = AsyncMock(return_value=True)
-    monkeypatch.setattr(
-        "cbpupsis_shared.domains.notifications.channels.send_email", sender
-    )
+    # Patched at both lookup sites, so a second copy from either path fails
+    # the count below. US-ADM-004 sends the overdue email via student_emails.
+    for site in ("channels", "student_emails"):
+        monkeypatch.setattr(
+            f"cbpupsis_shared.domains.notifications.{site}.send_email", sender
+        )
     account["profile"].fhe_qualified = False
     account["row"].due_date = date(2020, 1, 1)
     await db.commit()

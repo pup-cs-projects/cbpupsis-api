@@ -851,17 +851,22 @@ git grep -n "5\.00" -- packages/shared/src/cbpupsis_shared/domains/notifications
 ```
 
 The first command matches the word "grade" or "balance" in a body; the second
-catches a mark written as a number. Results on `dev`, 2026-12-05:
+catches a mark written as a number. The four student emails of US-ADM-004 are
+rendered in `cbpupsis_shared/domains/notifications/student_emails.py`; run the
+first command on that file too. Rule as of 2026-12-18:
 
 | Data | Result |
 |---|---|
-| Birthdate | None. |
-| Balance | None. `billing.account_overdue` (email and in-app) says only that the account "has an overdue balance" and sends the student to the portal for the amount. |
-| Grade | None. `grading.inc_completion_decided` and `grading.inc_expired` used to name the mark ("endorsed with final grade 1.25", "converted to 5.00"). Both now say only that the Incomplete was decided or expired and send the student to the portal for the grade. `grading.grades_finalized` names the course and section only. |
+| Birthdate | Never in any email. |
+| Grade | Never in any email. `grading.inc_completion_decided` and `grading.inc_expired` say only that the Incomplete was decided or expired and send the student to the portal for the grade. `grading.grades_finalized` and the `grades_posted` email name the course and section only. |
+| Balance and amounts | Only in the `payment_receipt` email (amount, reference, and new balance) and the `payment_overdue` email (balance and due date), by product decision for US-ADM-004 (AC-ADM-004.3, AC-ADM-004.4). Both go only to the student's own address. Every other email and notification leaves amounts to the portal. |
 
 A test in `tests/domains/notifications/test_no_sensitive_email_bodies.py` renders
-every notification type with grade, balance, and birthdate values in its payload
-and fails if any of them shows up in a body.
+every notification type and every student email with grade, balance, and
+birthdate values in its payload. It fails if a grade or birthdate shows up in any
+body, or if an amount shows up in anything other than the receipt and overdue
+types; it also checks that the receipt does carry the amount, reference, and new
+balance.
 
 ## Authorization
 

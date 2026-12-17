@@ -24,3 +24,7 @@ LINE_DESCRIPTIONS = {
     "LAB": "Laboratory fee",
     "MISC": "Miscellaneous fee",
 }
+
+#: Outbox event staged when a payment settles; the payment receipt email
+#: (US-ADM-004) listens for it.
+PAYMENT_SETTLED_EVENT = "billing.payment_settled"

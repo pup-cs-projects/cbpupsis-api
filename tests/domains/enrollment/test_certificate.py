@@ -26,6 +26,7 @@ from cbpupsis_database.models.enrollment import (
     StudentCourseEnrollment,
     TermEnrollment,
 )
+from cbpupsis_database.models.outbox import OutboxMessage
 from cbpupsis_database.models.users import StudentProfile
 from cbpupsis_shared.domains.auth.security import hash_password
 from cbpupsis_shared.domains.billing import client as billing
@@ -676,3 +677,41 @@ def test_decimal_rounding_and_fhe_inputs(qualified, forfeited, net):
     )
     result = billing.calculate_assessment(inputs)
     assert result.lines[0].amount == "1.01" and result.netPayable == net
+
+
+async def test_ac_adm_004_2_only_the_first_cor_issue_publishes_officially_enrolled(
+    client, setup, db
+):
+    await issue(client, setup)
+    await issue(client, setup)
+    fresh = await billing.stage_assessment(
+        db,
+        student_id=setup.student_id,
+        term_id=setup.term_id,
+        courses=[
+            billing.AssessmentCourse(section_id=s, units=Decimal(3))
+            for s in setup.section_ids
+        ],
+        due_date=date(2026, 12, 1),
+    )
+    await certificate.stage_reissue(
+        db,
+        student_id=setup.student_id,
+        term_id=setup.term_id,
+        actor_id=setup.faculty_id,
+        assessment=fresh,
+    )
+    await db.commit()
+    rows = list(
+        await db.scalars(
+            select(OutboxMessage).where(
+                OutboxMessage.event_name == "enrollment.officially_enrolled"
+            )
+        )
+    )
+    assert len(rows) == 1
+    assert rows[0].payload == {
+        "user_id": str(setup.student_id),
+        "enrollment_id": str(setup.enrollment_id),
+        "term_id": str(setup.term_id),
+    }
