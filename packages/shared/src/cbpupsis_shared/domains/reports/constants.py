@@ -9,3 +9,5 @@ VALID_GROUP_BY: frozenset[str] = frozenset(
 )
 
 VALID_EXPORT_FORMATS: frozenset[str] = frozenset({"csv", "pdf"})
+
+READ_FINANCIAL_REPORT = "ReadFinancialReport"

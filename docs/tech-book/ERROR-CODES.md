@@ -169,6 +169,16 @@ See [student account contracts and acceptance gates](STUDENT-ACCOUNT.md).
 | 404 | `RESOURCE_NOT_FOUND` | Unknown academic term ID. |
 | 403 | — | Session lacks `ManageFeeStructure` permission (Registrar, Dean, or Chairperson). |
 
+## Collection and revenue reports (US-RPT-003)
+
+`GET /api/v1/admin/reports/collections`, `/revenue`, and each `/export`. Finance only.
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_INPUT` | A missing or malformed `termId`, `fromTermId`, or `toTermId`; `fromTermId` starts after `toTermId`; or an export `format` other than `csv` or `pdf`. |
+| 404 | `RESOURCE_NOT_FOUND` | Unknown term id. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Any session but a Finance account holding `ReadFinancialReport` (Registrar, Dean, Chair, students). |
+
 ## The envelope
 
 Every known application error has the same body:
