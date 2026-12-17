@@ -60,6 +60,8 @@ ADMIN_POSITION_POLICIES: dict[str, tuple[str, ...]] = {
         "CatalogAdmin",
         "EnrollmentReportReader",
         "OverloadRequestReader",
+        "FacultyEvaluationReader",
+        "StandingAppealReader",
     ),
     "dean": (
         "GradeCorrectionAdmin",
@@ -68,6 +70,8 @@ ADMIN_POSITION_POLICIES: dict[str, tuple[str, ...]] = {
         "EnrollmentReportReader",
         "IncompleteCompletionAdmin",
         "OverloadRequestAdmin",
+        "FacultyEvaluationReader",
+        "StandingAppealAdmin",
     ),
     "registrar": (
         "GradeCorrectionAdmin",
@@ -75,8 +79,9 @@ ADMIN_POSITION_POLICIES: dict[str, tuple[str, ...]] = {
         "CatalogReader",
         "EnrollmentReportReader",
         "OverloadRequestReader",
+        "StandingAppealReader",
     ),
-    "finance": (FEE_STRUCTURE_ADMIN,),
+    "finance": (FEE_STRUCTURE_ADMIN, "FinancialReportReader"),
 }
 
 SUPERADMIN_ACTIONS = frozenset(

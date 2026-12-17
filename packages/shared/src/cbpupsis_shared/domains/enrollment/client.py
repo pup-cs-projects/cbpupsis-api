@@ -104,6 +104,7 @@ __all__ = [
     "list_sections_enrollments",
     "list_student_add_drop_requests",
     "list_student_waivers",
+    "list_term_course_enrollments",
     "read_assessment",
     "read_certificate",
     "record_enrollments",
@@ -358,6 +359,17 @@ async def list_admin_add_drop_requests(
         position=position,
         department=department,
         college=college,
+    )
+
+
+async def list_term_course_enrollments(
+    db: AsyncSession,
+    term_id: uuid.UUID,
+    *,
+    student_id: uuid.UUID | None = None,
+) -> list[EnrollmentAttemptOwner]:
+    return await service.list_term_course_enrollments(
+        db, term_id, student_id=student_id
     )
 
 

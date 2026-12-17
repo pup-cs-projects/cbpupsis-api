@@ -24,6 +24,7 @@ from cbpupsis_api_faculty.domains.faculty_sections.schemas import (
     FacultyStudentRead,
     FacultyStudentRecordRead,
     GradeStatus,
+    SectionEvaluationResult,
 )
 from cbpupsis_core.pagination import Page
 from cbpupsis_database.session import get_db
@@ -140,4 +141,30 @@ async def section_student_record(
         faculty_id=user.id,
         section_id=section_id,
         student_id=student_id,
+    )
+
+
+@router.get(
+    "/{section_id}/evaluation-results",
+    response_model=SectionEvaluationResult,
+    operation_id="get_faculty_section_evaluation_results",
+    responses={
+        404: {"description": "RESOURCE_NOT_FOUND for a section not assigned to you."}
+    },
+)
+async def section_evaluation_results(
+    section_id: uuid.UUID,
+    response: Response,
+    user: CurrentUser = Depends(require_faculty_session),
+    db: AsyncSession = Depends(get_db),
+) -> SectionEvaluationResult:
+    """Anonymous evaluation results for one of your sections (US-FORM-001).
+
+    Totals per question and a shuffled comment list, never a student id. Below
+    `minimumResponses` answers, `insufficientResponses` is true and no ratings
+    or comments are returned.
+    """
+    response.headers["Cache-Control"] = "private, no-store"
+    return await service.faculty_section_results(
+        db, faculty_id=user.id, section_id=section_id
     )

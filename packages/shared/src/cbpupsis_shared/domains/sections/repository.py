@@ -180,6 +180,20 @@ async def list_record_sections(db: AsyncSession, ids: Collection[uuid.UUID]):
     )
 
 
+async def list_term_sections(db: AsyncSession, term_id: uuid.UUID):
+    """Read all course sections belonging to one academic term.
+
+    SQL::
+
+        SELECT * FROM course_sections WHERE academic_term_id = :term_id;
+    """
+    return list(
+        await db.scalars(
+            select(CourseSection).where(CourseSection.academic_term_id == term_id)
+        )
+    )
+
+
 async def get_course_section(
     db: AsyncSession, section_id: uuid.UUID
 ) -> CourseSection | None:

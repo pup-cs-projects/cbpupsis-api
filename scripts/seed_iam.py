@@ -115,8 +115,24 @@ PERMISSIONS: list[tuple[str, str]] = [
         "ManageFeeStructure",
         "Create and update term fee structures and payment plans",
     ),
+    (
+        "ReadFinancialReport",
+        "Read collection and revenue totals by term and program",
+    ),
+    (
+        "CreateFacultyEvaluation",
+        "Submit one anonymous evaluation for each of your enrolled sections",
+    ),
+    (
+        "ReadAllFacultyEvaluation",
+        "Read anonymous faculty evaluation results for sections in your scope",
+    ),
     ("ReadProfile", "Read your own profile"),
     ("UpdateProfile", "Update editable fields on your own profile"),
+    ("ReadAcademicStanding", "Read your own stored academic standing"),
+    ("CreateStandingAppeal", "File an appeal against your academic standing"),
+    ("ReadStandingAppeal", "Read academic standing appeals within your scope"),
+    ("DecideStandingAppeal", "Grant or deny an in-scope academic standing appeal"),
 ]
 
 #: Policies as reusable bundles of the permissions above. name -> [actions]
@@ -162,7 +178,14 @@ POLICIES: dict[str, list[str]] = {
     "IncompleteCompletionAuthor": ["CreateIncompleteCompletion"],
     "IncompleteCompletionAdmin": ["ApproveIncompleteCompletion"],
     "FeeStructureAdmin": ["ManageFeeStructure"],
+    "FinancialReportReader": ["ReadFinancialReport"],
     "ProfileAuthor": ["ReadProfile", "UpdateProfile"],
+    "FacultyEvaluationAuthor": ["CreateFacultyEvaluation"],
+    "FacultyEvaluationReader": ["ReadAllFacultyEvaluation"],
+    "AcademicStandingReader": ["ReadAcademicStanding"],
+    "StandingAppealAuthor": ["CreateStandingAppeal", "ReadStandingAppeal"],
+    "StandingAppealReader": ["ReadStandingAppeal"],
+    "StandingAppealAdmin": ["ReadStandingAppeal", "DecideStandingAppeal"],
 }
 
 #: Policies reserved for the separate Superadmin role. They are seeded now
@@ -190,9 +213,9 @@ GROUPS: dict[str, list[str]] = {
     ],
     # Split admin position groups with their distinct policies (BR-AUTH-005):
     ADVISOR_GROUP: ["AdvisingRecordReader"],
-    CHAIR_GROUP: ["CourseSectionModerator"],
-    DEAN_GROUP: ["CurriculumModerator"],
-    REGISTRAR_GROUP: ["GradeModerator"],
+    CHAIR_GROUP: ["CourseSectionModerator", "StandingAppealReader"],
+    DEAN_GROUP: ["CurriculumModerator", "StandingAppealAdmin"],
+    REGISTRAR_GROUP: ["GradeModerator", "StandingAppealReader"],
     FINANCE_GROUP: ["BillingAdmin"],
     # Admin is one authenticated role whose position controls data scope. Its
     # product permissions (Home, Calendar, Courses, Enrollment) will be attached
@@ -219,6 +242,9 @@ GROUPS: dict[str, list[str]] = {
         "EnrollmentAuthor",
         "OverloadRequestAuthor",
         "AddDropRequestAuthor",
+        "FacultyEvaluationAuthor",
+        "AcademicStandingReader",
+        "StandingAppealAuthor",
     ],
     SUPERADMIN_GROUP: list(POLICIES),
 }

@@ -224,6 +224,31 @@ class FeeStructureRead(BaseModel):
     )
 
 
+class FeeStructureTermOption(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: uuid.UUID
+    academic_year: str = Field(serialization_alias="academicYear")
+    semester: str
+    is_current: bool = Field(serialization_alias="isCurrent")
+    has_fee_structure: bool = Field(serialization_alias="hasFeeStructure")
+
+
+class FeeStructureProgramOption(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: uuid.UUID
+    code: str
+    name: str
+
+
+class FeeStructureOptionsRead(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    terms: list[FeeStructureTermOption] = Field(default_factory=list)
+    programs: list[FeeStructureProgramOption] = Field(default_factory=list)
+
+
 class PaymentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -270,3 +295,20 @@ class ReconciliationResult(BaseModel):
     processed: int
     settled: int
     failed: int
+
+
+class TermProgramCollection(BaseModel):
+    """Billing totals of one program in one term (US-RPT-003). Totals only.
+
+    ``by_fee`` splits ``collected`` across the payable fee lines (TUITION,
+    REGISTRATION, LAB, MISC, LATE_PENALTY, OTHER); it always sums to ``collected``.
+    """
+
+    term_id: uuid.UUID
+    program_id: uuid.UUID
+    students: int
+    assessed: Decimal
+    fhe_covered: Decimal
+    collected: Decimal
+    outstanding: Decimal
+    by_fee: dict[str, Decimal]
