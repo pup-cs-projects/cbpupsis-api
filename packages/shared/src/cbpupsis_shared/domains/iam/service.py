@@ -112,6 +112,12 @@ async def is_user_in_any_group(
     return await repository.is_user_in_any_group_named(db, user_id, group_names)
 
 
+async def list_group_member_ids(db: AsyncSession, group_name: str) -> list[uuid.UUID]:
+    """Return the ids of every member of ``group_name`` (for example, to alert
+    every Superadmin)."""
+    return await repository.list_group_member_ids(db, group_name)
+
+
 async def get_user_group_names(db: AsyncSession, user_id: uuid.UUID) -> set[str]:
     """Return all group names that ``user_id`` belongs to."""
     return await repository.get_user_group_names(db, user_id)

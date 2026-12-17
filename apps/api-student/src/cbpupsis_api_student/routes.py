@@ -33,6 +33,9 @@ from cbpupsis_api_student.domains.student_auth.router import (
 from cbpupsis_api_student.domains.student_enrollment.router import (
     router as enrollment_router,
 )
+from cbpupsis_api_student.domains.student_evaluations.router import (
+    router as evaluations_router,
+)
 from cbpupsis_api_student.domains.student_grades.router import router as grades_router
 from cbpupsis_api_student.domains.student_profile.router import (
     router as student_profile_router,
@@ -51,6 +54,9 @@ STUDENT_DASHBOARD = RouterMount(dashboard_router, "/student", "student-dashboard
 ITEMS = RouterMount(items_router, "/items", "items")
 GRADES = RouterMount(grades_router, "/student", "student-grades")
 ENROLLMENT = RouterMount(enrollment_router, "/student/enrollment", "student-enrollment")
+EVALUATIONS = RouterMount(
+    evaluations_router, "/student/evaluations", "student-evaluations"
+)
 
 SCHEDULE = RouterMount(schedule_router, "/student/schedule", "student-schedule")
 
@@ -72,6 +78,7 @@ MOUNTS: tuple[RouterMount, ...] = (
     GRADES,
     RouterMount(student_standing_router, "/student", "student-standing"),
     ENROLLMENT,
+    EVALUATIONS,
     SCHEDULE,
     GOOGLE_CALENDAR,
     PAYMENTS,

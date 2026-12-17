@@ -628,6 +628,33 @@
         }
       }
     },
+    "/api/v1/academic-calendar/terms": {
+      "get": {
+        "tags": [
+          "academic-calendar"
+        ],
+        "summary": "Read Current And Next Terms",
+        "description": "The current and next term's dates, periods, and holidays (US-ACAD-003).\n\nOpen to every signed-in role. Dates are Philippine dates; each end date is\ninclusive through 23:59:59 Asia/Manila, and `startsAt`/`endsAt` give the UTC\ninstants.",
+        "operationId": "get_academic_calendar_terms",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentCalendarRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/student/login": {
       "post": {
         "tags": [
@@ -878,7 +905,7 @@
           "student-profile"
         ],
         "summary": "Upload Student Avatar",
-        "description": "Upload a JPEG or PNG profile picture after magic-byte and malware checks.\n\nReturns 413 FILE_TOO_LARGE if file exceeds 5 MB.\nReturns 415 UNSUPPORTED_MEDIA_TYPE if content is not JPEG/PNG or is malicious.\nOn success, returns the avatar URL and a confirmation message.",
+        "description": "Upload a JPEG or PNG profile picture, judged by its content, not its name.\n\nThe picture is decoded and re-encoded in the same format, so EXIF, comments,\nextra chunks, and trailing bytes are never stored or served.\n\nReturns 413 FILE_TOO_LARGE if file exceeds 2 MB.\nReturns 415 UNSUPPORTED_MEDIA_TYPE if content is not JPEG/PNG, does not\ndecode, or is malicious. Both name the accepted formats and the limit.\nOn success, returns the avatar URL and a confirmation message.",
         "operationId": "upload_student_avatar",
         "requestBody": {
           "content": {
@@ -2736,6 +2763,96 @@
         }
       }
     },
+    "/api/v1/student/evaluations": {
+      "get": {
+        "tags": [
+          "student-evaluations"
+        ],
+        "summary": "List Evaluations",
+        "description": "List your enrolled sections for the evaluation period, each with its\ninstructor and `evaluated` flag, plus the questions and the 1 to 5 scale.",
+        "operationId": "list_student_evaluations",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentEvaluationList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "Missing CreateFacultyEvaluation permission."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "student-evaluations"
+        ],
+        "summary": "Submit Evaluation",
+        "description": "Submit one anonymous evaluation for a section you are enrolled in.\n\nThe answers are stored without your id; only a separate \"evaluated\" mark\nnames you, and it holds no answers.",
+        "operationId": "submit_student_evaluation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSubmitted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "EVALUATION_PERIOD_CLOSED with `opensAt` and `closesAt`, or a missing permission."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: not enrolled in the section."
+          },
+          "409": {
+            "description": "EVALUATION_ALREADY_SUBMITTED for this section."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/student/schedule": {
       "get": {
         "tags": [
@@ -4430,6 +4547,58 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faculty/sections/{section_id}/evaluation-results": {
+      "get": {
+        "tags": [
+          "faculty-sections"
+        ],
+        "summary": "Section Evaluation Results",
+        "description": "Anonymous evaluation results for one of your sections (US-FORM-001).\n\nTotals per question and a shuffled comment list, never a student id. Below\n`minimumResponses` answers, `insufficientResponses` is true and no ratings\nor comments are returned.",
+        "operationId": "get_faculty_section_evaluation_results",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "section_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Section Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectionEvaluationResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND for a section not assigned to you."
           },
           "422": {
             "description": "Validation Error",
@@ -6273,6 +6442,199 @@
         }
       }
     },
+    "/api/v1/admin/academic-calendar/terms": {
+      "get": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "List Terms",
+        "description": "Every term's calendar, current first, then newest first. Any admin.",
+        "operationId": "list_admin_academic_calendar_terms",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "Create Term",
+        "description": "Save a new term's calendar. Dates are checked for order; one audit row.",
+        "operationId": "create_admin_academic_calendar_term",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermCalendarWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarRead"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the caller is not the Registrar."
+          },
+          "409": {
+            "description": "CALENDAR_PERIOD_CLOSED: a period that already ended would change. CALENDAR_TERM_ALREADY_EXISTS: the year and semester are taken."
+          },
+          "422": {
+            "description": "CALENDAR_DATES_OUT_OF_ORDER: `details.fields` names the two dates. VALIDATION_ERROR: a blank reason or a missing REGULAR period."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/academic-calendar/terms/{term_id}": {
+      "put": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "Update Term",
+        "description": "Replace a term's calendar. A period that already ended cannot change.",
+        "operationId": "update_admin_academic_calendar_term",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Term Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermCalendarWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the caller is not the Registrar."
+          },
+          "409": {
+            "description": "CALENDAR_PERIOD_CLOSED: a period that already ended would change. CALENDAR_TERM_ALREADY_EXISTS: the year and semester are taken."
+          },
+          "422": {
+            "description": "CALENDAR_DATES_OUT_OF_ORDER: `details.fields` names the two dates. VALIDATION_ERROR: a blank reason or a missing REGULAR period."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/academic-calendar/terms/{term_id}/extensions": {
+      "post": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "Extend Period",
+        "description": "Move an open period's end, for example after a class suspension.\n\nThe new end applies at once; the reason is kept in the audit trail.",
+        "operationId": "extend_admin_academic_calendar_period",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Term Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodExtensionWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the caller is not the Registrar."
+          },
+          "409": {
+            "description": "CALENDAR_PERIOD_CLOSED: a period that already ended would change. CALENDAR_TERM_ALREADY_EXISTS: the year and semester are taken."
+          },
+          "422": {
+            "description": "CALENDAR_DATES_OUT_OF_ORDER: `details.fields` names the two dates. VALIDATION_ERROR: a blank reason or a missing REGULAR period."
+          }
+        }
+      }
+    },
     "/api/v1/admin/standing-appeals": {
       "get": {
         "tags": [
@@ -8006,6 +8368,32 @@
         }
       }
     },
+    "/api/v1/superadmin/backups": {
+      "get": {
+        "tags": [
+          "superadmin"
+        ],
+        "summary": "List Backups",
+        "operationId": "list_backups_api_v1_superadmin_backups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/superadmin/backups/{backup_id}/restore-requests": {
       "post": {
         "tags": [
@@ -8037,6 +8425,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RestoreRequestRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "superadmin"
+        ],
+        "summary": "Restore Status",
+        "operationId": "restore_status_api_v1_superadmin_backups__backup_id__restore_requests_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "backup_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Backup Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreStatusRead"
                 }
               }
             }
@@ -8982,6 +9416,111 @@
         }
       }
     },
+    "/api/v1/admin/evaluation-results": {
+      "get": {
+        "tags": [
+          "admin-evaluation-results"
+        ],
+        "summary": "List Evaluation Results",
+        "description": "Anonymous results for sections in your scope.\n\n`sectionId` narrows to one section (404 when outside your scope). Otherwise\none term's sections are listed: `termId`, else the term of the current\nevaluation period, else the current term. Each item has totals per question\nand shuffled comments, or `insufficientResponses: true` and neither.",
+        "operationId": "list_admin_evaluation_results",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sectionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sectionid"
+            }
+          },
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationResultPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "Missing ReadAllFacultyEvaluation (Registrar, Finance)."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND for a section outside your scope."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -9291,6 +9830,18 @@
             ],
             "title": "Regular Enrollment End"
           },
+          "late_enrollment_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Enrollment Start"
+          },
           "late_enrollment_end": {
             "anyOf": [
               {
@@ -9326,6 +9877,18 @@
               }
             ],
             "title": "Grade Submission Deadline"
+          },
+          "final_exams_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Exams Start"
           }
         },
         "type": "object",
@@ -10839,6 +11402,92 @@
         "title": "AvatarUploadRead",
         "description": "Confirmation returned when a student uploads a valid profile picture."
       },
+      "BackupList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BackupRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "title": "Retentiondays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "retentionDays"
+        ],
+        "title": "BackupList",
+        "description": "Every backup still kept, newest first."
+      },
+      "BackupRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "title": "Sizebytes"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "checksumVerified": {
+            "type": "boolean",
+            "title": "Checksumverified"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "restoreStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "running",
+                  "succeeded",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restorestatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "createdAt",
+          "sizeBytes",
+          "type",
+          "checksumVerified",
+          "status"
+        ],
+        "title": "BackupRead",
+        "description": "One backup in the Superadmin's list (AC-ADM-001.1)."
+      },
       "Body_file_faculty_grade_correction": {
         "properties": {
           "student_id": {
@@ -10890,7 +11539,7 @@
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "JPEG or PNG profile picture up to 5 MB"
+            "description": "JPEG or PNG profile picture up to 2 MB"
           }
         },
         "type": "object",
@@ -10898,6 +11547,18 @@
           "file"
         ],
         "title": "Body_upload_student_avatar"
+      },
+      "CalendarPeriod": {
+        "type": "string",
+        "enum": [
+          "EARLY",
+          "REGULAR",
+          "LATE",
+          "ADD_DROP",
+          "GRADE_SUBMISSION"
+        ],
+        "title": "CalendarPeriod",
+        "description": "Every period whose end an extension can move."
       },
       "CalendarTargetRead": {
         "properties": {
@@ -12281,6 +12942,37 @@
           "term": "2025-2026-First Semester"
         }
       },
+      "CurrentCalendarRead": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TermCalendarRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TermCalendarRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "current",
+          "next"
+        ],
+        "title": "CurrentCalendarRead",
+        "description": "The current and next term for any signed-in user."
+      },
       "CurrentEnrollmentRead": {
         "properties": {
           "enrollmentId": {
@@ -12904,7 +13596,7 @@
             "title": "Holds"
           },
           "academicPeriod": {
-            "$ref": "#/components/schemas/EnrollmentPeriodRead"
+            "$ref": "#/components/schemas/cbpupsis_shared__domains__enrollment__schemas__EnrollmentPeriodRead"
           },
           "currentEnrollment": {
             "anyOf": [
@@ -12920,7 +13612,7 @@
           "addDropPeriod": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/EnrollmentPeriodRead"
+                "$ref": "#/components/schemas/cbpupsis_shared__domains__enrollment__schemas__EnrollmentPeriodRead"
               },
               {
                 "type": "null"
@@ -12971,30 +13663,40 @@
         ],
         "title": "EnrollmentEligibilityReason"
       },
-      "EnrollmentPeriodRead": {
+      "EnrollmentPeriodInput": {
         "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EnrollmentPeriodType"
+          },
           "start": {
             "type": "string",
-            "format": "date-time",
+            "format": "date",
             "title": "Start"
           },
           "end": {
             "type": "string",
-            "format": "date-time",
+            "format": "date",
             "title": "End"
-          },
-          "isOpen": {
-            "type": "boolean",
-            "title": "Isopen"
           }
         },
         "type": "object",
         "required": [
+          "type",
           "start",
-          "end",
-          "isOpen"
+          "end"
         ],
-        "title": "EnrollmentPeriodRead"
+        "title": "EnrollmentPeriodInput",
+        "description": "One enrollment period; both dates are inclusive."
+      },
+      "EnrollmentPeriodType": {
+        "type": "string",
+        "enum": [
+          "EARLY",
+          "REGULAR",
+          "LATE"
+        ],
+        "title": "EnrollmentPeriodType",
+        "description": "The three enrollment periods, in the order they must run."
       },
       "EnrollmentReportRead": {
         "properties": {
@@ -13201,6 +13903,210 @@
         ],
         "title": "EnrollmentSummaryRead",
         "description": "Enrolled load, limits, and schedule link for a term."
+      },
+      "EvaluableSection": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "sectionName": {
+            "type": "string",
+            "title": "Sectionname"
+          },
+          "courseCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursetitle"
+          },
+          "instructorName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructorname"
+          },
+          "evaluated": {
+            "type": "boolean",
+            "title": "Evaluated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectionId",
+          "sectionName",
+          "evaluated"
+        ],
+        "title": "EvaluableSection",
+        "description": "One enrolled section of the period's term (AC-FORM-001.1)."
+      },
+      "EvaluationPeriodRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "academicTermId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Academictermid"
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opensat"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Closesat"
+          },
+          "isOpen": {
+            "type": "boolean",
+            "title": "Isopen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "academicTermId",
+          "opensAt",
+          "closesAt",
+          "isOpen"
+        ],
+        "title": "EvaluationPeriodRead",
+        "description": "The evaluation period that applies to the listed sections."
+      },
+      "EvaluationQuestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "EvaluationQuestion",
+        "description": "One question of the form; ``ratings`` in a submission are keyed by ``id``."
+      },
+      "EvaluationResultPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SectionEvaluationResult"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "EvaluationResultPage"
+      },
+      "EvaluationSubmit": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "ratings": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Ratings",
+            "description": "A rating from 1 to 5 for every question id, and nothing else."
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sectionId",
+          "ratings"
+        ],
+        "title": "EvaluationSubmit",
+        "description": "One evaluation: a rating for every question and an optional comment."
+      },
+      "EvaluationSubmitted": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "evaluated": {
+            "type": "boolean",
+            "const": true,
+            "title": "Evaluated",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectionId"
+        ],
+        "title": "EvaluationSubmitted",
+        "description": "Accepted (AC-FORM-001.2). No answer id is returned to the student."
       },
       "FacultyCourseAttemptRead": {
         "properties": {
@@ -14207,6 +15113,22 @@
             "examples": [
               "Draft mark"
             ]
+          },
+          "completionDeadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completiondeadline",
+            "description": "Optional INC completion deadline (Manila date) chosen by the faculty, from today up to the one-year limit. Omit to use the limit.",
+            "examples": [
+              "2027-05-31"
+            ]
           }
         },
         "additionalProperties": false,
@@ -14495,6 +15417,72 @@
         ],
         "title": "HoldRead",
         "description": "A student administrative or financial hold."
+      },
+      "HolidayInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "start"
+        ],
+        "title": "HolidayInput",
+        "description": "One holiday; ``end`` is null for a single day."
+      },
+      "HolidayRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "start",
+          "end"
+        ],
+        "title": "HolidayRead"
       },
       "IncompleteCompletionDecisionRequest": {
         "properties": {
@@ -16197,6 +17185,17 @@
             ],
             "title": "Receiptnumber"
           },
+          "failureReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failurereason"
+          },
           "paidAt": {
             "anyOf": [
               {
@@ -16253,6 +17252,32 @@
           "status"
         ],
         "title": "PaymentRead"
+      },
+      "PeriodExtensionWrite": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/CalendarPeriod"
+          },
+          "newEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Newend"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason",
+            "description": "Why the period is extended. Must not be blank."
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "newEnd",
+          "reason"
+        ],
+        "title": "PeriodExtensionWrite",
+        "description": "Move an open period's end date, for example after a typhoon suspension."
       },
       "PermissionCreate": {
         "properties": {
@@ -16455,6 +17480,55 @@
         ],
         "title": "ProgramTuitionRateRead"
       },
+      "QuestionResult": {
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "title": "Questionid"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts",
+            "description": "Answers per rating, keyed \"1\" to \"5\"; every key is present."
+          },
+          "average": {
+            "type": "number",
+            "title": "Average"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questionId",
+          "text",
+          "counts",
+          "average"
+        ],
+        "title": "QuestionResult",
+        "description": "Totals for one question: how many answers gave each rating."
+      },
+      "RatingScale": {
+        "properties": {
+          "min": {
+            "type": "integer",
+            "title": "Min",
+            "default": 1
+          },
+          "max": {
+            "type": "integer",
+            "title": "Max",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "title": "RatingScale"
+      },
       "RecordIdentity": {
         "properties": {
           "student_number": {
@@ -16563,6 +17637,45 @@
         "title": "ResetTokenVerificationResponse",
         "description": "Policy information for a valid reset link; does not consume the token."
       },
+      "RestoreProgress": {
+        "properties": {
+          "percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent"
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedat"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "percent"
+        ],
+        "title": "RestoreProgress"
+      },
       "RestoreRequestRead": {
         "properties": {
           "backup_id": {
@@ -16606,6 +17719,89 @@
           "requested_at"
         ],
         "title": "RestoreRequestRead"
+      },
+      "RestoreStatusRead": {
+        "properties": {
+          "backupId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Backupid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "requestedBy": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requestedby"
+          },
+          "approvedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approvedby"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requestedat"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/RestoreProgress"
+          },
+          "checksumVerified": {
+            "type": "boolean",
+            "title": "Checksumverified"
+          },
+          "errorCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errorcode"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "type": "object",
+        "required": [
+          "backupId",
+          "status",
+          "requestedBy",
+          "approvedBy",
+          "requestedAt",
+          "progress",
+          "checksumVerified"
+        ],
+        "title": "RestoreStatusRead",
+        "description": "A backup's restore request and its progress (AC-ADM-001.6)."
       },
       "RosterEntryRead": {
         "properties": {
@@ -17036,6 +18232,97 @@
         ],
         "title": "ScholasticStandingRead",
         "description": "Scholastic standing evaluation and load impact."
+      },
+      "SectionEvaluationResult": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "sectionName": {
+            "type": "string",
+            "title": "Sectionname"
+          },
+          "academicTermId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Academictermid"
+          },
+          "courseCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursetitle"
+          },
+          "instructorName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructorname"
+          },
+          "responseCount": {
+            "type": "integer",
+            "title": "Responsecount"
+          },
+          "minimumResponses": {
+            "type": "integer",
+            "title": "Minimumresponses"
+          },
+          "insufficientResponses": {
+            "type": "boolean",
+            "title": "Insufficientresponses"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionResult"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "comments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Comments",
+            "description": "Shuffled on every read; never named."
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectionId",
+          "sectionName",
+          "academicTermId",
+          "responseCount",
+          "minimumResponses",
+          "insufficientResponses",
+          "questions",
+          "comments"
+        ],
+        "title": "SectionEvaluationResult",
+        "description": "Anonymous results for one section (AC-FORM-001.5, AC-FORM-001.8).\n\nBelow ``minimumResponses`` answers, ``insufficientResponses`` is true and\n``questions`` and ``comments`` are empty."
       },
       "SectionGradeEntryRead": {
         "properties": {
@@ -17883,6 +19170,45 @@
         "title": "StudentDegreeProgressRead",
         "description": "A student's curriculum degree progress, accounting for approved substitutions."
       },
+      "StudentEvaluationList": {
+        "properties": {
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationPeriodRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "scale": {
+            "$ref": "#/components/schemas/RatingScale"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluableSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "questions",
+          "sections"
+        ],
+        "title": "StudentEvaluationList",
+        "description": "The caller's sections for the current evaluation period.\n\n``period`` is the open period, else the next one, else the last one; null\nwhen none is configured, and then ``sections`` is empty."
+      },
       "StudentIdentityRead": {
         "properties": {
           "student_number": {
@@ -18288,6 +19614,233 @@
           "refresh_token"
         ],
         "title": "SuperadminTokenPair"
+      },
+      "TermCalendarList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TermCalendarRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "TermCalendarList"
+      },
+      "TermCalendarRead": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "academicYear": {
+            "type": "string",
+            "title": "Academicyear"
+          },
+          "semester": {
+            "type": "string",
+            "title": "Semester"
+          },
+          "isCurrent": {
+            "type": "boolean",
+            "title": "Iscurrent"
+          },
+          "termStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Termstart"
+          },
+          "termEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Termend"
+          },
+          "finalExamsStart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalexamsstart"
+          },
+          "enrollmentPeriods": {
+            "items": {
+              "$ref": "#/components/schemas/cbpupsis_shared__domains__academic_calendar__schemas__EnrollmentPeriodRead"
+            },
+            "type": "array",
+            "title": "Enrollmentperiods"
+          },
+          "addDropDeadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adddropdeadline"
+          },
+          "addDropDeadlineAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adddropdeadlineat"
+          },
+          "gradeSubmissionDeadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradesubmissiondeadline"
+          },
+          "gradeSubmissionDeadlineAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradesubmissiondeadlineat"
+          },
+          "holidays": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayRead"
+            },
+            "type": "array",
+            "title": "Holidays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "academicYear",
+          "semester",
+          "isCurrent",
+          "termStart",
+          "termEnd",
+          "finalExamsStart",
+          "enrollmentPeriods",
+          "addDropDeadline",
+          "addDropDeadlineAt",
+          "gradeSubmissionDeadline",
+          "gradeSubmissionDeadlineAt"
+        ],
+        "title": "TermCalendarRead",
+        "description": "One term's calendar, as every reader and the Registrar see it."
+      },
+      "TermCalendarWrite": {
+        "properties": {
+          "academicYear": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Academicyear",
+            "examples": [
+              "2026-2027"
+            ]
+          },
+          "semester": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Semester",
+            "examples": [
+              "FIRST"
+            ]
+          },
+          "isCurrent": {
+            "type": "boolean",
+            "title": "Iscurrent",
+            "description": "Mark this the current term; every other term is unmarked.",
+            "default": false
+          },
+          "termStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Termstart"
+          },
+          "termEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Termend"
+          },
+          "finalExamsStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Finalexamsstart"
+          },
+          "enrollmentPeriods": {
+            "items": {
+              "$ref": "#/components/schemas/EnrollmentPeriodInput"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Enrollmentperiods",
+            "description": "REGULAR is required; EARLY and LATE are optional."
+          },
+          "addDropDeadline": {
+            "type": "string",
+            "format": "date",
+            "title": "Adddropdeadline"
+          },
+          "gradeSubmissionDeadline": {
+            "type": "string",
+            "format": "date",
+            "title": "Gradesubmissiondeadline"
+          },
+          "holidays": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayInput"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Holidays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "academicYear",
+          "semester",
+          "termStart",
+          "termEnd",
+          "finalExamsStart",
+          "enrollmentPeriods",
+          "addDropDeadline",
+          "gradeSubmissionDeadline"
+        ],
+        "title": "TermCalendarWrite",
+        "description": "A whole term calendar, sent on create (POST) and on edit (PUT)."
       },
       "TermRead": {
         "properties": {
@@ -19352,6 +20905,72 @@
         ],
         "title": "ProfileFieldEntry",
         "description": "One profile field with its value and self-service editability flag."
+      },
+      "cbpupsis_shared__domains__academic_calendar__schemas__EnrollmentPeriodRead": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EnrollmentPeriodType"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startsat"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Endsat"
+          },
+          "isOpen": {
+            "type": "boolean",
+            "title": "Isopen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "start",
+          "end",
+          "startsAt",
+          "endsAt",
+          "isOpen"
+        ],
+        "title": "EnrollmentPeriodRead"
+      },
+      "cbpupsis_shared__domains__enrollment__schemas__EnrollmentPeriodRead": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "isOpen": {
+            "type": "boolean",
+            "title": "Isopen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "isOpen"
+        ],
+        "title": "EnrollmentPeriodRead"
       }
     },
     "securitySchemes": {

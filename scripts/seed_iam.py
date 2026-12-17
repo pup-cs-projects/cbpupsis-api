@@ -115,12 +115,24 @@ PERMISSIONS: list[tuple[str, str]] = [
         "ManageFeeStructure",
         "Create and update term fee structures and payment plans",
     ),
+    (
+        "CreateFacultyEvaluation",
+        "Submit one anonymous evaluation for each of your enrolled sections",
+    ),
+    (
+        "ReadAllFacultyEvaluation",
+        "Read anonymous faculty evaluation results for sections in your scope",
+    ),
     ("ReadProfile", "Read your own profile"),
     ("UpdateProfile", "Update editable fields on your own profile"),
     ("ReadAcademicStanding", "Read your own stored academic standing"),
     ("CreateStandingAppeal", "File an appeal against your academic standing"),
     ("ReadStandingAppeal", "Read academic standing appeals within your scope"),
     ("DecideStandingAppeal", "Grant or deny an in-scope academic standing appeal"),
+    (
+        "ManageAcademicCalendar",
+        "Create, edit, and extend term dates, periods, and holidays",
+    ),
 ]
 
 #: Policies as reusable bundles of the permissions above. name -> [actions]
@@ -167,10 +179,13 @@ POLICIES: dict[str, list[str]] = {
     "IncompleteCompletionAdmin": ["ApproveIncompleteCompletion"],
     "FeeStructureAdmin": ["ManageFeeStructure"],
     "ProfileAuthor": ["ReadProfile", "UpdateProfile"],
+    "FacultyEvaluationAuthor": ["CreateFacultyEvaluation"],
+    "FacultyEvaluationReader": ["ReadAllFacultyEvaluation"],
     "AcademicStandingReader": ["ReadAcademicStanding"],
     "StandingAppealAuthor": ["CreateStandingAppeal", "ReadStandingAppeal"],
     "StandingAppealReader": ["ReadStandingAppeal"],
     "StandingAppealAdmin": ["ReadStandingAppeal", "DecideStandingAppeal"],
+    "AcademicCalendarAdmin": ["ManageAcademicCalendar"],
 }
 
 #: Policies reserved for the separate Superadmin role. They are seeded now
@@ -200,7 +215,11 @@ GROUPS: dict[str, list[str]] = {
     ADVISOR_GROUP: ["AdvisingRecordReader"],
     CHAIR_GROUP: ["CourseSectionModerator", "StandingAppealReader"],
     DEAN_GROUP: ["CurriculumModerator", "StandingAppealAdmin"],
-    REGISTRAR_GROUP: ["GradeModerator", "StandingAppealReader"],
+    REGISTRAR_GROUP: [
+        "GradeModerator",
+        "StandingAppealReader",
+        "AcademicCalendarAdmin",
+    ],
     FINANCE_GROUP: ["BillingAdmin"],
     # Admin is one authenticated role whose position controls data scope. Its
     # product permissions (Home, Calendar, Courses, Enrollment) will be attached
@@ -227,6 +246,7 @@ GROUPS: dict[str, list[str]] = {
         "EnrollmentAuthor",
         "OverloadRequestAuthor",
         "AddDropRequestAuthor",
+        "FacultyEvaluationAuthor",
         "AcademicStandingReader",
         "StandingAppealAuthor",
     ],

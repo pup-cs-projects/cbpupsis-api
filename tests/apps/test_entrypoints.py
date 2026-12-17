@@ -45,12 +45,22 @@ EXPECTED_PREFIXES: dict[str, set[str]] = {
         "auth",
         "users",
         "notifications",
+        "academic-calendar",
         "items",
         "student",
         "public",
     },
-    "faculty": {"auth", "users", "notifications", "faculty"},
-    "admin": {"auth", "users", "notifications", "admin", "superadmin", "iam", "audit"},
+    "faculty": {"auth", "users", "notifications", "academic-calendar", "faculty"},
+    "admin": {
+        "auth",
+        "users",
+        "notifications",
+        "academic-calendar",
+        "admin",
+        "superadmin",
+        "iam",
+        "audit",
+    },
 }
 
 
@@ -115,6 +125,8 @@ def test_student_records_have_one_public_route_per_operation(app: FastAPI) -> No
         ("get", "/api/v1/student/enrollment/available-courses"),
         ("post", "/api/v1/student/enrollment/submit"),
         ("post", "/api/v1/student/enrollment/overload"),
+        ("get", "/api/v1/student/evaluations"),
+        ("post", "/api/v1/student/evaluations"),
         ("post", "/api/v1/student/payments"),
         ("get", "/api/v1/student/payments/{payment_id}"),
         ("get", "/api/v1/student/payments/{payment_id}/receipt"),

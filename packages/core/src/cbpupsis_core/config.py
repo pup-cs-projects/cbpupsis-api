@@ -225,6 +225,27 @@ class Settings(BaseSettings):
     #: need pruning in the first place.
     retention_batch_size: int = 5000
 
+    # --- Database backups and restores (US-ADM-001) ---
+    #: The private S3 bucket cbpupsis-infra creates for the daily dumps
+    #: (``cbpupsis-db-backups-<env>``). Unset locally and in tests: there is
+    #: then no real storage, and the backup and restore jobs refuse to run.
+    backup_bucket: str | None = None
+    #: Days a backup is kept. The policy is 30 (SRS 4.4); the bucket's own
+    #: lifecycle rule in cbpupsis-infra expires objects on the same schedule.
+    backup_retention_days: int = Field(default=30, ge=1)
+    #: Optional direct, read-only URL ``pg_dump`` reads. Without it the backup
+    #: reads ``database_url``.
+    backup_database_url: SecretStr | None = None
+    #: The isolated database an approved restore writes into. The only place a
+    #: restore target comes from, never a request. A restore is refused
+    #: (RESTORE_TARGET_FORBIDDEN) when this is unset or names the same host and
+    #: database as ``database_url`` or ``direct_database_url``.
+    restore_database_url: SecretStr | None = None
+    #: The backup worker Lambda the admin API invokes right after a restore is
+    #: approved. Unset locally and in tests, where the restore is run with
+    #: ``python -m cbpupsis_api_admin.backup_worker restore <backup_id>``.
+    backup_worker_function_name: str | None = None
+
     # --- Rate limiting ---
     #: Master switch. On everywhere real traffic lands; the test suite turns it
     #: off, because one limiter shared across a session carries counters between
@@ -289,6 +310,12 @@ class Settings(BaseSettings):
     # --- Grading & Incomplete (INC) lifecycle ---
     #: Days after submission before an uncompleted INC expires into 5.00.
     inc_completion_days: int = Field(default=365, ge=1)
+
+    # --- Faculty evaluation (US-FORM-001) ---
+    #: Fewest answers a section needs before its evaluation results are shown.
+    #: Below it, results say only ``insufficientResponses`` (AC-FORM-001.8), so
+    #: a small class cannot single out one student's answers.
+    evaluation_min_responses: int = Field(default=5, ge=1)
 
     # --- Academic standing ---
     #: Inclusive deficiency percentage upper bounds for each standing tier.
