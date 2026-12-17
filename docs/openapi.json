@@ -2315,6 +2315,122 @@
         }
       }
     },
+    "/api/v1/student/grade-appeals": {
+      "post": {
+        "tags": [
+          "student-grade-appeals"
+        ],
+        "summary": "Create Grade Appeal",
+        "description": "File an appeal on the caller's own posted grade, with one evidence file.",
+        "operationId": "create_student_grade_appeal",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_student_grade_appeal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateGradeAppeal permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: no posted grade of the caller's, or another student's appeal."
+          },
+          "409": {
+            "description": "GRADE_APPEAL_ALREADY_OPEN with appealId of the open appeal."
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE: the file is over 5 MB."
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE: the content is not a PDF, JPEG, or PNG (the file name and declared type are ignored)."
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: empty reason (field: reason)."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/student/grade-appeals/{appealId}": {
+      "get": {
+        "tags": [
+          "student-grade-appeals"
+        ],
+        "summary": "Get Grade Appeal",
+        "description": "Read one of the caller's own grade appeals.",
+        "operationId": "get_student_grade_appeal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Appealid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateGradeAppeal permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: no posted grade of the caller's, or another student's appeal."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/student/enrollment/waiver": {
       "get": {
         "tags": [
@@ -5189,6 +5305,138 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/faculty/grade-appeals": {
+      "get": {
+        "tags": [
+          "faculty-grade-appeals"
+        ],
+        "summary": "List Grade Appeals",
+        "description": "List appeals on sections the caller is the faculty of record for.",
+        "operationId": "list_faculty_grade_appeals",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE or missing DecideGradeAppeal."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faculty/grade-appeals/{appealId}": {
+      "patch": {
+        "tags": [
+          "faculty-grade-appeals"
+        ],
+        "summary": "Decide Grade Appeal",
+        "description": "Approve or reject a Pending Faculty appeal. Approval never changes the mark.",
+        "operationId": "decide_faculty_grade_appeal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Appealid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeAppealDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealDecisionRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE or missing DecideGradeAppeal."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: missing, or on a section the caller does not teach."
+          },
+          "409": {
+            "description": "REQUEST_ALREADY_DECIDED: decided or already escalated."
+          },
+          "422": {
+            "description": "DECISION_REMARKS_REQUIRED: rejection without remarks."
           }
         }
       }
@@ -9196,6 +9444,138 @@
         }
       }
     },
+    "/api/v1/admin/grade-appeals": {
+      "get": {
+        "tags": [
+          "admin-grade-appeals"
+        ],
+        "summary": "List Grade Appeals",
+        "description": "Escalated appeals: Chair own department, Dean own college, Registrar all.",
+        "operationId": "list_admin_grade_appeals",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the position lacks access."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/grade-appeals/{appealId}": {
+      "patch": {
+        "tags": [
+          "admin-grade-appeals"
+        ],
+        "summary": "Decide Grade Appeal",
+        "description": "The Department Chair decides a Pending Chair appeal in their department.",
+        "operationId": "decide_admin_grade_appeal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Appealid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeAppealDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealDecisionRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the position lacks access."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: missing, not escalated, or outside the Chair's department."
+          },
+          "409": {
+            "description": "REQUEST_ALREADY_DECIDED."
+          },
+          "422": {
+            "description": "DECISION_REMARKS_REQUIRED: rejection without remarks."
+          }
+        }
+      }
+    },
     "/api/v1/admin/evaluation-results": {
       "get": {
         "tags": [
@@ -11243,6 +11623,31 @@
         ],
         "title": "BackupRead",
         "description": "One backup in the Superadmin's list (AC-ADM-001.1)."
+      },
+      "Body_create_student_grade_appeal": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          },
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectionId",
+          "file"
+        ],
+        "title": "Body_create_student_grade_appeal"
       },
       "Body_file_faculty_grade_correction": {
         "properties": {
@@ -14562,6 +14967,608 @@
         "type": "object",
         "title": "ForgotPasswordResponse",
         "description": "Uniform response for a password-reset request."
+      },
+      "GradeAppealDecision": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ],
+            "title": "Decision"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "GradeAppealDecision",
+        "description": "``APPROVE`` or ``REJECT``. A rejection needs nonblank remarks."
+      },
+      "GradeAppealDecisionRead": {
+        "properties": {
+          "appealId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Appealid"
+          },
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "academicTermId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Academictermid"
+          },
+          "courseCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursetitle"
+          },
+          "sectionName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectionname"
+          },
+          "postedMark": {
+            "type": "string",
+            "title": "Postedmark"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_FACULTY",
+              "PENDING_CHAIR",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Status"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "escalatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalatedat"
+          },
+          "filedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Filedat"
+          },
+          "evidenceContentType": {
+            "type": "string",
+            "title": "Evidencecontenttype"
+          },
+          "evidenceSize": {
+            "type": "integer",
+            "title": "Evidencesize"
+          },
+          "correctionOfEntryRequired": {
+            "type": "boolean",
+            "title": "Correctionofentryrequired",
+            "default": false
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "studentNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentnumber"
+          },
+          "studentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentname"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "college": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "College"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "appealId",
+          "sectionId",
+          "postedMark",
+          "reason",
+          "status",
+          "filedAt",
+          "evidenceContentType",
+          "evidenceSize",
+          "studentId"
+        ],
+        "title": "GradeAppealDecisionRead",
+        "description": "The decided appeal plus what the decider must do next, if anything."
+      },
+      "GradeAppealPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GradeAppealReviewRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "GradeAppealPage"
+      },
+      "GradeAppealRead": {
+        "properties": {
+          "appealId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Appealid"
+          },
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "academicTermId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Academictermid"
+          },
+          "courseCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursetitle"
+          },
+          "sectionName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectionname"
+          },
+          "postedMark": {
+            "type": "string",
+            "title": "Postedmark"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_FACULTY",
+              "PENDING_CHAIR",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Status"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "escalatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalatedat"
+          },
+          "filedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Filedat"
+          },
+          "evidenceContentType": {
+            "type": "string",
+            "title": "Evidencecontenttype"
+          },
+          "evidenceSize": {
+            "type": "integer",
+            "title": "Evidencesize"
+          },
+          "correctionOfEntryRequired": {
+            "type": "boolean",
+            "title": "Correctionofentryrequired",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "appealId",
+          "sectionId",
+          "postedMark",
+          "reason",
+          "status",
+          "filedAt",
+          "evidenceContentType",
+          "evidenceSize"
+        ],
+        "title": "GradeAppealRead",
+        "description": "One appeal as its student sees it. No reviewer name or id."
+      },
+      "GradeAppealReviewRead": {
+        "properties": {
+          "appealId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Appealid"
+          },
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "academicTermId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Academictermid"
+          },
+          "courseCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursetitle"
+          },
+          "sectionName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectionname"
+          },
+          "postedMark": {
+            "type": "string",
+            "title": "Postedmark"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_FACULTY",
+              "PENDING_CHAIR",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Status"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "escalatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalatedat"
+          },
+          "filedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Filedat"
+          },
+          "evidenceContentType": {
+            "type": "string",
+            "title": "Evidencecontenttype"
+          },
+          "evidenceSize": {
+            "type": "integer",
+            "title": "Evidencesize"
+          },
+          "correctionOfEntryRequired": {
+            "type": "boolean",
+            "title": "Correctionofentryrequired",
+            "default": false
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "studentNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentnumber"
+          },
+          "studentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentname"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "college": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "College"
+          }
+        },
+        "type": "object",
+        "required": [
+          "appealId",
+          "sectionId",
+          "postedMark",
+          "reason",
+          "status",
+          "filedAt",
+          "evidenceContentType",
+          "evidenceSize",
+          "studentId"
+        ],
+        "title": "GradeAppealReviewRead",
+        "description": "One appeal as its faculty member or an in-scope admin sees it."
       },
       "GradeCourse": {
         "properties": {

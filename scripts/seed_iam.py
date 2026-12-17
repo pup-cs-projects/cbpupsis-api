@@ -129,6 +129,16 @@ PERMISSIONS: list[tuple[str, str]] = [
     ("CreateStandingAppeal", "File an appeal against your academic standing"),
     ("ReadStandingAppeal", "Read academic standing appeals within your scope"),
     ("DecideStandingAppeal", "Grant or deny an in-scope academic standing appeal"),
+    ("CreateGradeAppeal", "File and read your own grade appeals"),
+    (
+        "DecideGradeAppeal",
+        "Approve or reject grade appeals on the sections you teach",
+    ),
+    ("ReadGradeAppeal", "Read escalated grade appeals within your scope"),
+    (
+        "DecideEscalatedGradeAppeal",
+        "Approve or reject an escalated grade appeal in your department",
+    ),
 ]
 
 #: Policies as reusable bundles of the permissions above. name -> [actions]
@@ -181,6 +191,10 @@ POLICIES: dict[str, list[str]] = {
     "StandingAppealAuthor": ["CreateStandingAppeal", "ReadStandingAppeal"],
     "StandingAppealReader": ["ReadStandingAppeal"],
     "StandingAppealAdmin": ["ReadStandingAppeal", "DecideStandingAppeal"],
+    "GradeAppealAuthor": ["CreateGradeAppeal"],
+    "FacultyGradeAppealAdmin": ["DecideGradeAppeal"],
+    "GradeAppealReader": ["ReadGradeAppeal"],
+    "GradeAppealAdmin": ["ReadGradeAppeal", "DecideEscalatedGradeAppeal"],
 }
 
 #: Policies reserved for the separate Superadmin role. They are seeded now
@@ -208,9 +222,13 @@ GROUPS: dict[str, list[str]] = {
     ],
     # Split admin position groups with their distinct policies (BR-AUTH-005):
     ADVISOR_GROUP: ["AdvisingRecordReader"],
-    CHAIR_GROUP: ["CourseSectionModerator", "StandingAppealReader"],
-    DEAN_GROUP: ["CurriculumModerator", "StandingAppealAdmin"],
-    REGISTRAR_GROUP: ["GradeModerator", "StandingAppealReader"],
+    CHAIR_GROUP: [
+        "CourseSectionModerator",
+        "StandingAppealReader",
+        "GradeAppealAdmin",
+    ],
+    DEAN_GROUP: ["CurriculumModerator", "StandingAppealAdmin", "GradeAppealReader"],
+    REGISTRAR_GROUP: ["GradeModerator", "StandingAppealReader", "GradeAppealReader"],
     FINANCE_GROUP: ["BillingAdmin"],
     # Admin is one authenticated role whose position controls data scope. Its
     # product permissions (Home, Calendar, Courses, Enrollment) will be attached
@@ -223,6 +241,7 @@ GROUPS: dict[str, list[str]] = {
         "GradeCorrectionAuthor",
         "ProfileAuthor",
         "IncompleteCompletionAuthor",
+        "FacultyGradeAppealAdmin",
     ],
     # Superadmin-created student accounts join this group.
     STUDENT_GROUP: [
@@ -240,6 +259,7 @@ GROUPS: dict[str, list[str]] = {
         "FacultyEvaluationAuthor",
         "AcademicStandingReader",
         "StandingAppealAuthor",
+        "GradeAppealAuthor",
     ],
     SUPERADMIN_GROUP: list(POLICIES),
 }

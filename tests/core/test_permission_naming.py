@@ -63,6 +63,8 @@ TRANSITIONS: frozenset[str] = frozenset(
         "ApproveGradeCorrection",
         "ApproveIncompleteCompletion",
         "DecideStandingAppeal",
+        "DecideGradeAppeal",
+        "DecideEscalatedGradeAppeal",
     }
 )
 

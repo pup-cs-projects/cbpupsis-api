@@ -10,8 +10,8 @@ Add the row in the same commit as the code that raises it.
 
 | | |
 |---|---|
-| **Last updated** | 2026-12-05 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, and `evaluations` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Last updated** | 2026-12-17 |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, and `grade_appeals` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
 
 ## Faculty evaluation (US-FORM-001)
 
@@ -23,6 +23,19 @@ Add the row in the same commit as the code that raises it.
 
 Registrar and Finance hold no `ReadAllFacultyEvaluation`, so the admin results endpoint
 answers them 403 `AUTH_INSUFFICIENT_ROLE`. Session and MFA contracts also apply.
+
+## Grade appeals (US-FORM-002)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 404 | `RESOURCE_NOT_FOUND` | Existing shared code: the section has no posted final grade of the caller's, the appeal belongs to another student, the faculty member is not the faculty of record, or the appeal is not escalated or is outside the Chair's department. Nothing is saved. |
+| 413 | `FILE_TOO_LARGE` | The evidence file is over 5 MB. Returns `field: "file"`, `acceptedFormats`, and `maxBytes`. Nothing is saved. |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | The evidence content is not a valid PDF, JPEG, or PNG (the file name and declared type are ignored). Same extra fields as above. Nothing is saved. |
+| 422 | `VALIDATION_ERROR` | The reason is empty or over 4000 characters. Returns `field: "reason"`. Nothing is saved. |
+| 409 | `GRADE_APPEAL_ALREADY_OPEN` | An appeal for the same grade is still `PENDING_FACULTY` or `PENDING_CHAIR`. Returns `appealId` of the open appeal. |
+| 409 | `REQUEST_ALREADY_DECIDED` | The appeal is already approved or rejected, or (for the faculty member) it was already escalated to the Chair. |
+| 422 | `DECISION_REMARKS_REQUIRED` | A faculty member or Chair rejected an appeal without nonblank remarks. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Existing shared code: a Dean or Registrar attempted `PATCH /api/v1/admin/grade-appeals/{appealId}`, or an admin position without `ReadGradeAppeal` opened the list. |
 
 ## Correction of Entry (US-FAC-002)
 

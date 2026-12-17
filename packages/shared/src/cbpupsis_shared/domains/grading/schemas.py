@@ -594,3 +594,19 @@ class IncExpiryRunResult(BaseModel):
     processed: int
     converted: int
     skipped_duplicate_run: bool = False
+
+
+class PostedGradeRead(BaseModel):
+    """One posted (finalized and locked) final grade, for cross-domain callers.
+
+    Grade appeals read it to confirm the caller owns a posted grade before an
+    appeal is filed. It never changes the grade.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    grade_id: uuid.UUID
+    enrollment_id: uuid.UUID
+    section_id: uuid.UUID
+    final_grade: str
+    posted_at: datetime

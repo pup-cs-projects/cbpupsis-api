@@ -27,6 +27,9 @@ from cbpupsis_api_admin.domains.admin_auth.router import (
 from cbpupsis_api_admin.domains.admin_catalog.router import (
     router as admin_catalog_router,
 )
+from cbpupsis_api_admin.domains.admin_grade_appeals.router import (
+    router as admin_grade_appeals_router,
+)
 from cbpupsis_api_admin.domains.evaluation_results.router import (
     router as evaluation_results_router,
 )
@@ -120,6 +123,11 @@ MOUNTS: tuple[RouterMount, ...] = (
     ADMIN_CATALOG,
     RouterMount(
         grade_corrections_router, "/admin/grade-corrections", "grade-corrections"
+    ),
+    RouterMount(
+        admin_grade_appeals_router,
+        "/admin/grade-appeals",
+        "admin-grade-appeals",
     ),
     RouterMount(
         evaluation_results_router,
