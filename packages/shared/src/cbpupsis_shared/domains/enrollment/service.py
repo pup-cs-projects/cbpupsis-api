@@ -1023,6 +1023,15 @@ async def list_overload_requests(
     ]
 
 
+async def list_student_overload_requests(
+    db: AsyncSession, *, student_id: uuid.UUID
+) -> list[OverloadRequestRead]:
+    """Return only the overload requests ``student_id`` filed, newest first."""
+    return await _overload_request_reads(
+        db, await repository.list_student_overload_requests(db, student_id)
+    )
+
+
 async def decide_overload_request(
     db: AsyncSession,
     *,
@@ -1859,3 +1868,20 @@ async def _decide_add_drop_request(
         raise ResourceNotFoundError
     [result] = await _admin_add_drop_request_reads(db, [refreshed])
     return result
+
+
+async def retention_report_counts(
+    db: AsyncSession,
+    *,
+    entry_year: int,
+    department: str | None = None,
+    college: str | None = None,
+) -> tuple[tuple[int, int, int, int], dict[uuid.UUID, int]]:
+    """Cohort size, movements, and enrolled count per term (US-RPT-002)."""
+    summary = await repository.retention_cohort_summary(
+        db, entry_year=entry_year, department=department, college=college
+    )
+    by_term = await repository.retention_enrolled_by_term(
+        db, entry_year=entry_year, department=department, college=college
+    )
+    return summary, by_term
