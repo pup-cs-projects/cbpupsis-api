@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import func, select
 
 from cbpupsis_api_admin.domains.superadmin_ops.constants import (
@@ -14,6 +15,8 @@ from cbpupsis_api_admin.domains.superadmin_ops.constants import (
     MANAGE_OVERRIDE,
     REQUEST_BACKUP_RESTORE,
 )
+from cbpupsis_api_admin.domains.superadmin_ops.storage import get_backup_storage
+from cbpupsis_core.config import settings
 from cbpupsis_database.models.audit import AuditEntry
 from cbpupsis_database.models.auth import (
     MfaChallenge,
@@ -29,6 +32,7 @@ from cbpupsis_shared.domains.iam import service as iam_service
 from cbpupsis_shared.domains.iam.constants import ADMIN_GROUP, SUPERADMIN_GROUP
 from cbpupsis_shared.domains.users import service as users_service
 from cbpupsis_shared.domains.users.constants import AdminPosition
+from main import app
 
 
 @pytest.fixture
@@ -212,11 +216,28 @@ async def test_ac_104_5_admin_cannot_manage_even_with_grants(
     ).status_code in (404, 405)
 
 
+class _VerifiedStorage:
+    """Approval now checks the SHA-256 (US-ADM-001); this file always matches."""
+
+    async def checksum(self, location: str) -> str:
+        return "0" * 64
+
+
 async def test_ac_104_6_distinct_second_person(
-    client, db, ops_grants, registered_user, make_user
+    client, db, ops_grants, registered_user, make_user, monkeypatch
 ):
+    monkeypatch.setattr(
+        settings,
+        "restore_database_url",
+        SecretStr("postgresql://restore:pw@restore-db.example.org/restore"),
+    )
+    app.dependency_overrides[get_backup_storage] = _VerifiedStorage
     backup = SystemBackup(
-        backup_type="full", byte_size=10, status="completed", storage_location="test"
+        backup_type="full",
+        byte_size=10,
+        status="completed",
+        storage_location="test",
+        checksum_sha256="0" * 64,
     )
     db.add(backup)
     await db.commit()

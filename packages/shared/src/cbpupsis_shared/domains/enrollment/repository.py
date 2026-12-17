@@ -611,6 +611,33 @@ async def count_section_enrollments(db: AsyncSession, section_id: uuid.UUID) -> 
     return count or 0
 
 
+async def count_enrolled_by_section(
+    db: AsyncSession, section_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """Count enrolled students per section; dropped and withdrawn rows are excluded.
+
+    SQL::
+
+        SELECT section_id, count(*) FROM student_course_enrollments
+        WHERE section_id IN (:section_ids)
+          AND lower(status) IN ('enrolled', 'enrolled_pending', 'officially_enrolled')
+        GROUP BY section_id;
+    """
+    if not section_ids:
+        return {}
+    rows = await db.execute(
+        select(StudentCourseEnrollment.section_id, func.count())
+        .where(
+            StudentCourseEnrollment.section_id.in_(list(section_ids)),
+            func.lower(StudentCourseEnrollment.status).in_(
+                ["enrolled", "enrolled_pending", "officially_enrolled"]
+            ),
+        )
+        .group_by(StudentCourseEnrollment.section_id)
+    )
+    return {section_id: int(count) for section_id, count in rows.all()}
+
+
 async def get_enrollment_report_counts(
     db: AsyncSession,
     *,
@@ -1105,4 +1132,47 @@ async def list_section_enrollments_batch(
         )
         .where(StudentCourseEnrollment.section_id.in_(section_ids))
     )
+    return list(result.mappings().all())
+
+
+async def list_term_course_enrollments(
+    db: AsyncSession,
+    term_id: uuid.UUID,
+    *,
+    student_id: uuid.UUID | None = None,
+):
+    """List course enrollments in a term, optionally scoped to one student.
+
+    SQL::
+
+        SELECT sce.id AS enrollment_id, te.student_id, sce.academic_term_id,
+               sce.section_id, sce.status
+        FROM student_course_enrollments sce
+        JOIN term_enrollments te
+          ON sce.term_enrollment_id = te.id
+         AND sce.academic_term_id = te.academic_term_id
+        WHERE sce.academic_term_id = :term_id
+          [AND te.student_id = :student_id];
+    """
+    stmt = (
+        select(
+            StudentCourseEnrollment.id.label("enrollment_id"),
+            TermEnrollment.student_id,
+            StudentCourseEnrollment.academic_term_id,
+            StudentCourseEnrollment.section_id,
+            StudentCourseEnrollment.status,
+        )
+        .join(
+            TermEnrollment,
+            (StudentCourseEnrollment.term_enrollment_id == TermEnrollment.id)
+            & (
+                StudentCourseEnrollment.academic_term_id
+                == TermEnrollment.academic_term_id
+            ),
+        )
+        .where(StudentCourseEnrollment.academic_term_id == term_id)
+    )
+    if student_id is not None:
+        stmt = stmt.where(TermEnrollment.student_id == student_id)
+    result = await db.execute(stmt)
     return list(result.mappings().all())

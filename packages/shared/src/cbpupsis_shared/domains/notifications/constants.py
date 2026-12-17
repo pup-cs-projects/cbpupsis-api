@@ -112,6 +112,15 @@ NOTIFICATION_TYPES: dict[str, NotificationTypeSpec] = {
     "grading.inc_expired": NotificationTypeSpec(
         default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
     ),
+    #: Sent to every Superadmin when the daily database backup fails
+    #: (US-ADM-001). Not opt-outable: a silent backup failure is how a team
+    #: finds out it has no backup on the day it needs one.
+    "superadmin.backup_failed": NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
+    ),
+    "academic_standing.appeal_decided": NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
+    ),
 }
 
 #: The outbox event names this domain handles. Registered by subscribers.py, and

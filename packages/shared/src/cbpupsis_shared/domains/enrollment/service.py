@@ -198,6 +198,36 @@ def check_schedule_conflict(
     return ScheduleConflictCheckRead()
 
 
+def _standing_client():
+    # Standing reads enrollment history; defer import to avoid an import-time cycle.
+    from cbpupsis_shared.domains.academic_standing import (  # noqa: PLC0415
+        client as academic_standing,
+    )
+
+    return academic_standing
+
+
+async def list_term_course_enrollments(
+    db: AsyncSession,
+    term_id: uuid.UUID,
+    *,
+    student_id: uuid.UUID | None = None,
+) -> list[EnrollmentAttemptOwner]:
+    rows = await repository.list_term_course_enrollments(
+        db, term_id, student_id=student_id
+    )
+    return [
+        EnrollmentAttemptOwner(
+            enrollment_id=row["enrollment_id"],
+            student_id=row["student_id"],
+            academic_term_id=row["academic_term_id"],
+            section_id=row["section_id"],
+            status=row["status"],
+        )
+        for row in rows
+    ]
+
+
 async def _submission_response(
     db: AsyncSession, enrollment_row
 ) -> EnrollmentSubmitRead:
@@ -459,6 +489,12 @@ async def count_section_enrollments(db: AsyncSession, section_id: uuid.UUID) -> 
     return await repository.count_section_enrollments(db, section_id)
 
 
+async def count_enrolled_by_section(
+    db: AsyncSession, section_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    return await repository.count_enrolled_by_section(db, section_ids)
+
+
 async def get_enrollment_report_counts(
     db: AsyncSession,
     *,
@@ -653,7 +689,9 @@ async def submit_enrollment(
                     office=active_hold.office, hold_type=active_hold.type
                 )
 
-            standing = await grading.get_student_scholastic_standing(db, student_id)
+            standing = await _standing_client().get_student_scholastic_standing(
+                db, student_id
+            )
             if standing.value.upper() in BLOCKED_ACADEMIC_STANDINGS:
                 raise EnrollmentStandingBlockedError(standing=standing.value)
 
@@ -1283,7 +1321,7 @@ async def file_add_drop_request(
             office=active_hold.office, hold_type=active_hold.type
         )
 
-    standing = await grading.get_student_scholastic_standing(db, student_id)
+    standing = await _standing_client().get_student_scholastic_standing(db, student_id)
     if standing.value.upper() in BLOCKED_ACADEMIC_STANDINGS:
         raise EnrollmentStandingBlockedError(standing=standing.value)
 
@@ -1678,7 +1716,7 @@ async def _decide_add_drop_request(
                 approved_overload = await repository.get_approved_overload_units(
                     db, student_id=request_row.student_id, academic_term_id=term.id
                 )
-                standing = await grading.get_student_scholastic_standing(
+                standing = await _standing_client().get_student_scholastic_standing(
                     db, request_row.student_id
                 )
 
