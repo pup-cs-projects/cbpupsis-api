@@ -13,8 +13,8 @@ Note the two kinds of protection in use here, which are not interchangeable:
 
 Two routers, mounted by role. ``router`` holds ``/me`` and is served by every
 app. ``management_router`` holds everything aimed at another account (create,
-list, read by id, deactivate, reactivate, reissue a temporary password) and is
-served by the admin app alone, beside the CSV import
+list, export, read by id, deactivate, reactivate, reissue a temporary password)
+and is served by the admin app alone, beside the CSV import
 (``cbpupsis_api_admin.domains.user_import``): only a Superadmin may call it, so
 the student and faculty apps do not expose it at all.
 """
@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.pagination import Page
@@ -41,6 +41,7 @@ from cbpupsis_shared.domains.users.constants import MANAGE_USER, READ_ALL_USER
 from cbpupsis_shared.domains.users.schemas import (
     AccountCreate,
     DeleteAccountRequest,
+    UserListItem,
     UserRead,
     UserUpdate,
 )
@@ -171,8 +172,15 @@ async def delete_me(
     await users_service.delete_own_account(db, user.id, data.password)
 
 
-@management_router.get("", response_model=Page[UserRead])
+_ROLE_FILTER_DESCRIPTION = (
+    "Filter by role: STUDENT, FACULTY, ADMIN, or SUPERADMIN (case-insensitive). "
+    "Omit for every role. Anything else is 422 VALIDATION_ERROR."
+)
+
+
+@management_router.get("", response_model=Page[UserListItem])
 async def list_users(
+    role: str | None = Query(default=None, description=_ROLE_FILTER_DESCRIPTION),
     is_active: bool | None = Query(
         default=None, description="Filter by account status. Omit for both."
     ),
@@ -183,25 +191,61 @@ async def list_users(
     offset: int = Query(default=0, ge=0),
     user: CurrentUser = Depends(require_permission(READ_ALL_USER)),
     db: AsyncSession = Depends(get_db),
-) -> Page[UserRead]:
+) -> Page[UserListItem]:
     """List user accounts, newest first. Requires ``ReadAllUser``.
 
-    Both filters are tri-state: omitting one returns accounts in either state,
+    Every filter is optional: omitting one returns accounts in either state,
     which is what makes "everyone" and "only the unverified" the same endpoint.
+    Each row adds ``name``, ``institutional_id``, and ``role``.
     """
-    page = await users_service.list_users_for(
+    return await users_service.list_users_for(
         db,
         viewer_id=user.id,
         limit=limit,
         offset=offset,
         is_active=is_active,
         is_verified=is_verified,
+        role=role,
     )
-    return Page[UserRead](
-        items=[UserRead.model_validate(record) for record in page.items],
-        total=page.total,
-        limit=page.limit,
-        offset=page.offset,
+
+
+@management_router.get(
+    "/export",
+    response_class=Response,
+    responses={200: {"content": {"text/csv": {}}}},
+)
+async def export_users(
+    role: str | None = Query(default=None, description=_ROLE_FILTER_DESCRIPTION),
+    is_active: bool | None = Query(
+        default=None, description="Filter by account status. Omit for both."
+    ),
+    is_verified: bool | None = Query(
+        default=None, description="Filter by email verification. Omit for both."
+    ),
+    user: CurrentUser = Depends(require_permission(READ_ALL_USER)),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Export every account the same filters list, as CSV. Requires ``ReadAllUser``.
+
+    Exactly the rows ``GET /admin/users`` returns for the same filters, in the
+    same order, without paging. Columns: ``name``, ``institutionalId``,
+    ``role``, ``status`` (``Active`` or ``Inactive``). Writes one audit row.
+    """
+    content = await users_service.export_users_csv_for(
+        db,
+        viewer_id=user.id,
+        is_active=is_active,
+        is_verified=is_verified,
+        role=role,
+    )
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="users.csv"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

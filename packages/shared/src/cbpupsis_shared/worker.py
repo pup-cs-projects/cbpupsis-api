@@ -45,11 +45,13 @@ import signal
 import time
 from typing import Any
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.config import settings
 from cbpupsis_core.events import Event
 from cbpupsis_core.logging import configure_logging
+from cbpupsis_core.metrics import HEALTH_CHECK_METRIC, embedded_metrics
 from cbpupsis_database.runtime import check_database, validate_runtime_engine
 from cbpupsis_database.session import AsyncSessionLocal, engine
 from cbpupsis_shared.outbox import (
@@ -274,11 +276,52 @@ async def run_once(*, deadline: float | None = None) -> int:
 LAMBDA_MARGIN_SECONDS = 30.0
 
 
+#: EventBridge's ``source`` on a scheduled invocation. The API's post-commit
+#: nudge invokes the same function without it, and runs no health check.
+SCHEDULED_EVENT_SOURCE = "aws.events"
+
+
+async def health_check() -> bool:
+    """Reach the database once and log the result as the HealthCheck metric.
+
+    The metric (1 passed, 0 failed) is what the Superadmin health page's uptime
+    and last-check time and the "3 failed health checks" alarm read
+    (US-ADM-003). Never raises: a failed check is a data point, not a crash.
+    """
+    started = time.perf_counter()
+    try:
+        async with engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+        ok = True
+    except Exception:  # any failure is a failed check
+        logger.warning("health.check.failed", exc_info=True)
+        ok = False
+    logger.info(
+        "health.check",
+        extra={
+            "ok": ok,
+            "db_ms": round((time.perf_counter() - started) * 1000, 1),
+            **embedded_metrics({HEALTH_CHECK_METRIC: (1 if ok else 0, "Count")}),
+        },
+    )
+    return ok
+
+
+async def _scheduled_run(*, deadline: float, check: bool) -> int:
+    if check:
+        await health_check()
+    return await run_once(deadline=deadline)
+
+
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, int]:
-    """AWS Lambda entry point for the scheduled (EventBridge) one-shot drain."""
+    """AWS Lambda entry point for the scheduled (EventBridge) one-shot drain.
+
+    A scheduled invocation also runs the health check first.
+    """
     remaining = context.get_remaining_time_in_millis() / 1000
     deadline = time.monotonic() + max(remaining - LAMBDA_MARGIN_SECONDS, 0.0)
-    return {"claimed": asyncio.run(run_once(deadline=deadline))}
+    check = isinstance(event, dict) and event.get("source") == SCHEDULED_EVENT_SOURCE
+    return {"claimed": asyncio.run(_scheduled_run(deadline=deadline, check=check))}
 
 
 async def run() -> None:

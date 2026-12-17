@@ -27,6 +27,7 @@ from types import ModuleType
 
 import pytest
 
+from cbpupsis_api_admin.domains.monitoring import constants as monitoring_constants
 from cbpupsis_api_admin.domains.superadmin_ops import (
     constants as superadmin_ops_constants,
 )
@@ -64,6 +65,7 @@ DOMAIN_CONSTANTS: dict[str, ModuleType] = {
     "reports": reports_constants,
     "schedule": schedule_constants,
     "superadmin_ops": superadmin_ops_constants,
+    "monitoring": monitoring_constants,
 }
 
 SEEDED_ACTIONS = {action for action, _ in PERMISSIONS}

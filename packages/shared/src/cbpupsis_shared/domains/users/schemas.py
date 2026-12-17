@@ -46,6 +46,7 @@ from cbpupsis_shared.domains.users.constants import (
     YEAR_LEVEL_MAX,
     YEAR_LEVEL_MIN,
     AccountRole,
+    UserListRole,
 )
 
 
@@ -195,6 +196,20 @@ class UserRead(UserBase):
     group: str | None = None
     permissions: list[str] = Field(default_factory=list)
     page_permissions: list[str] = Field(default_factory=list)
+
+
+class UserListItem(UserRead):
+    """One row of ``GET /admin/users``: an account with its role and identity.
+
+    ``name`` is the profile's first and last name (falling back to
+    ``full_name``), ``institutional_id`` the student number or employee id,
+    and ``role`` the most privileged role group the account belongs to. Each is
+    ``null`` for an account that has none (an operator-script account).
+    """
+
+    name: str | None = None
+    institutional_id: str | None = None
+    role: UserListRole | None = None
 
 
 class DeleteAccountRequest(BaseModel):

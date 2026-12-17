@@ -124,3 +124,20 @@ class UnknownProgramError(UsersError, ValidationError):
 
     def __init__(self) -> None:
         super().__init__("Unknown or inactive program code")
+
+
+class UnknownRoleFilterError(UsersError, ValidationError):
+    """The user list or export was filtered by a role that does not exist (422).
+
+    Raised by the service rather than left to the query schema so the response
+    carries the stable ``VALIDATION_ERROR`` code and names the allowed values.
+    The submitted value is not echoed.
+    """
+
+    code = "VALIDATION_ERROR"
+
+    def __init__(self, allowed: Iterable[str]) -> None:
+        super().__init__(
+            "Unknown role filter",
+            response_fields={"field": "role", "allowed": list(allowed)},
+        )

@@ -59,6 +59,7 @@ PERMISSIONS: list[tuple[str, str]] = [
     # because the dual-custody rule needs two different people to hold them.
     ("RequestBackupRestore", "Request that a database backup be restored"),
     ("ApproveBackupRestore", "Approve another Superadmin's restore request"),
+    ("ReadSystemHealth", "Read health metrics, the error log, and alarms"),
     # Own records: a faculty member's assigned course sections and rosters.
     ("ReadCourseSection", "View the course sections assigned to you"),
     ("ReadGrade", "Read your own finalized grades"),
@@ -184,6 +185,7 @@ POLICIES: dict[str, list[str]] = {
     "NotificationAdmin": ["ReadAllNotification", "ManageNotificationDelivery"],
     "OverrideAdmin": ["ManageOverride"],
     "BackupAdmin": ["RequestBackupRestore", "ApproveBackupRestore"],
+    "SystemHealthReader": ["ReadSystemHealth"],
     "CourseSectionReader": ["ReadCourseSection"],
     "GradeReader": ["ReadGrade"],
     "TranscriptReader": ["ReadTranscript"],
@@ -249,6 +251,7 @@ RESERVED_POLICIES: frozenset[str] = frozenset(
         "NotificationAdmin",
         "OverrideAdmin",
         "BackupAdmin",
+        "SystemHealthReader",
     }
 )
 

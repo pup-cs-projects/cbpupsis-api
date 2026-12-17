@@ -48,6 +48,9 @@ from cbpupsis_api_admin.domains.grade_corrections.router import (
 from cbpupsis_api_admin.domains.incomplete_completions.router import (
     router as incomplete_completions_router,
 )
+from cbpupsis_api_admin.domains.monitoring.router import (
+    router as monitoring_router,
+)
 from cbpupsis_api_admin.domains.overload_requests.router import (
     router as overload_requests_router,
 )
@@ -134,6 +137,7 @@ MOUNTS: tuple[RouterMount, ...] = (
     RouterMount(superadmin_auth_router, "/auth/superadmin", "superadmin-auth"),
     RouterMount(superadmin_protected_router, "/superadmin", "superadmin"),
     RouterMount(superadmin_ops_router, "/superadmin", "superadmin"),
+    RouterMount(monitoring_router, "/superadmin/monitoring", "superadmin-monitoring"),
     # Beside the shared users router, at the same prefix: only this app parses
     # multipart uploads.
     RouterMount(user_import_router, "/admin/users", "users"),

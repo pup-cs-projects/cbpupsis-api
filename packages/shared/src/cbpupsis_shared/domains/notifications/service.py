@@ -154,7 +154,8 @@ async def resolve_channels(
     return tuple(
         channel
         for channel in spec.default_channels
-        if preferences.get((notification_type, channel), True)
+        if channel in spec.locked_channels
+        or preferences.get((notification_type, channel), True)
     )
 
 
@@ -179,7 +180,7 @@ async def get_preferences(
             notification_type=notification_type,
             channel=Channel(channel),
             enabled=stored.get((notification_type, channel), True),
-            editable=spec.optional,
+            editable=spec.optional and channel not in spec.locked_channels,
         )
         for notification_type, spec in NOTIFICATION_TYPES.items()
         for channel in spec.default_channels
@@ -204,7 +205,7 @@ async def set_preference(
     spec = NOTIFICATION_TYPES.get(notification_type)
     if spec is None:
         raise UnknownNotificationTypeError(notification_type)
-    if not spec.optional and not enabled:
+    if not enabled and (not spec.optional or channel in spec.locked_channels):
         raise MandatoryNotificationError(notification_type)
 
     existing = await repository.get_preference(db, user_id, notification_type, channel)
@@ -256,6 +257,10 @@ async def deliver(
     ``source_message_id``.
     """
     channels = await resolve_channels(db, recipient.user_id, message.notification_type)
+    if NOTIFICATION_TYPES[message.notification_type].email_template is not None:
+        # The student-email path sends this email exactly once; see
+        # student_emails.py.
+        channels = tuple(name for name in channels if name != Channel.EMAIL)
     for name in channels:
         await CHANNELS[name].deliver(
             db,
