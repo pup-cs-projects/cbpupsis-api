@@ -458,3 +458,25 @@ def stage_reconciliation_run(
     row = PaymentReconciliationRun(run_key=run_key)
     db.add(row)
     return row
+
+
+async def list_term_billing_accounts(
+    db: AsyncSession, term_ids: list[uuid.UUID]
+) -> list[StudentBillingAccount]:
+    """Every billing account of the given terms, for the Finance reports.
+
+    SQL::
+
+        SELECT * FROM student_billing_accounts
+        WHERE academic_term_id IN (:term_ids)
+        ORDER BY academic_term_id, id;
+    """
+    if not term_ids:
+        return []
+    return list(
+        await db.scalars(
+            select(StudentBillingAccount)
+            .where(StudentBillingAccount.academic_term_id.in_(term_ids))
+            .order_by(StudentBillingAccount.academic_term_id, StudentBillingAccount.id)
+        )
+    )

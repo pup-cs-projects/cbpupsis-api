@@ -5942,6 +5942,310 @@
         }
       }
     },
+    "/api/v1/admin/reports/collections": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Get Collections Report",
+        "description": "Collections for a term by program, totals only (AC-RPT-003.1).",
+        "operationId": "get_admin_collections_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionsReportRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a malformed id, or fromTermId after toTermId."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: every role but Finance."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/collections/export": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Export Collections Report",
+        "description": "The collections report as a CSV or PDF file (AC-RPT-003.3).",
+        "operationId": "export_admin_collections_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a malformed id, or fromTermId after toTermId."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: every role but Finance."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/revenue": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Get Revenue Report",
+        "description": "Collected amounts per term, program, and fee type (AC-RPT-003.2).",
+        "operationId": "get_admin_revenue_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fromTermId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fromtermid"
+            }
+          },
+          {
+            "name": "toTermId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Totermid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueReportRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a malformed id, or fromTermId after toTermId."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: every role but Finance."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/revenue/export": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Export Revenue Report",
+        "description": "The revenue report as a CSV or PDF file (AC-RPT-003.3).",
+        "operationId": "export_admin_revenue_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fromTermId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fromtermid"
+            }
+          },
+          {
+            "name": "toTermId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Totermid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a malformed id, or fromTermId after toTermId."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: every role but Finance."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/overload-requests": {
       "get": {
         "tags": [
@@ -12089,6 +12393,181 @@
         "title": "Channel",
         "description": "Where a notification can be delivered.\n\nA ``StrEnum`` so it compares equal to the strings stored in preference rows\nand delivery receipts, without those columns needing a database enum that\nwould make adding a channel a migration."
       },
+      "CollectionFigures": {
+        "properties": {
+          "assessed": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Assessed",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "fheCovered": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Fhecovered",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "collected": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Collected",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "outstanding": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Outstanding",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "collectionRate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collectionrate",
+            "description": "Collected as a percent of what students owe (assessed minus FHE covered), two decimals; null when nothing is owed.",
+            "examples": [
+              "64.49"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "assessed",
+          "fheCovered",
+          "collected",
+          "outstanding",
+          "collectionRate"
+        ],
+        "title": "CollectionFigures",
+        "description": "Collection totals of a program, or of the whole term (AC-RPT-003.1)."
+      },
+      "CollectionProgramRow": {
+        "properties": {
+          "assessed": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Assessed",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "fheCovered": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Fhecovered",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "collected": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Collected",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "outstanding": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Outstanding",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "collectionRate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collectionrate",
+            "description": "Collected as a percent of what students owe (assessed minus FHE covered), two decimals; null when nothing is owed.",
+            "examples": [
+              "64.49"
+            ]
+          },
+          "programId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Programid"
+          },
+          "programCode": {
+            "type": "string",
+            "title": "Programcode"
+          },
+          "programName": {
+            "type": "string",
+            "title": "Programname"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assessed",
+          "fheCovered",
+          "collected",
+          "outstanding",
+          "collectionRate",
+          "programId",
+          "programCode",
+          "programName"
+        ],
+        "title": "CollectionProgramRow",
+        "description": "One program's collection totals. No student identity."
+      },
+      "CollectionsReportRead": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "academicYear": {
+            "type": "string",
+            "title": "Academicyear"
+          },
+          "semester": {
+            "type": "string",
+            "title": "Semester"
+          },
+          "programs": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionProgramRow"
+            },
+            "type": "array",
+            "title": "Programs"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/CollectionFigures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "academicYear",
+          "semester",
+          "programs",
+          "overall"
+        ],
+        "title": "CollectionsReportRead",
+        "description": "Collections for one term, by program (AC-RPT-003.1). Totals only."
+      },
       "ConnectionRead": {
         "properties": {
           "enabled": {
@@ -17413,6 +17892,108 @@
         ],
         "title": "RestoreStatusRead",
         "description": "A backup's restore request and its progress (AC-ADM-001.6)."
+      },
+      "RevenueReportRead": {
+        "properties": {
+          "fromTermId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Fromtermid"
+          },
+          "toTermId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Totermid"
+          },
+          "feeTypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Feetypes"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RevenueRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "collected": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Collected",
+            "examples": [
+              "3450.00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "fromTermId",
+          "toTermId",
+          "feeTypes",
+          "rows",
+          "collected"
+        ],
+        "title": "RevenueReportRead",
+        "description": "Collected amounts per term, program, and fee type over a term range."
+      },
+      "RevenueRow": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "academicYear": {
+            "type": "string",
+            "title": "Academicyear"
+          },
+          "semester": {
+            "type": "string",
+            "title": "Semester"
+          },
+          "programId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Programid"
+          },
+          "programCode": {
+            "type": "string",
+            "title": "Programcode"
+          },
+          "programName": {
+            "type": "string",
+            "title": "Programname"
+          },
+          "feeType": {
+            "type": "string",
+            "title": "Feetype",
+            "description": "TUITION, REGISTRATION, LAB, MISC, LATE_PENALTY, or OTHER."
+          },
+          "collected": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Collected",
+            "examples": [
+              "3450.00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "academicYear",
+          "semester",
+          "programId",
+          "programCode",
+          "programName",
+          "feeType",
+          "collected"
+        ],
+        "title": "RevenueRow",
+        "description": "Collected amount for one term, program, and fee type (AC-RPT-003.2)."
       },
       "RosterEntryRead": {
         "properties": {

@@ -116,6 +116,10 @@ PERMISSIONS: list[tuple[str, str]] = [
         "Create and update term fee structures and payment plans",
     ),
     (
+        "ReadFinancialReport",
+        "Read collection and revenue totals by term and program",
+    ),
+    (
         "CreateFacultyEvaluation",
         "Submit one anonymous evaluation for each of your enrolled sections",
     ),
@@ -174,6 +178,7 @@ POLICIES: dict[str, list[str]] = {
     "IncompleteCompletionAuthor": ["CreateIncompleteCompletion"],
     "IncompleteCompletionAdmin": ["ApproveIncompleteCompletion"],
     "FeeStructureAdmin": ["ManageFeeStructure"],
+    "FinancialReportReader": ["ReadFinancialReport"],
     "ProfileAuthor": ["ReadProfile", "UpdateProfile"],
     "FacultyEvaluationAuthor": ["CreateFacultyEvaluation"],
     "FacultyEvaluationReader": ["ReadAllFacultyEvaluation"],
