@@ -180,6 +180,17 @@ See [student account contracts and acceptance gates](STUDENT-ACCOUNT.md).
 | 404 | `RESOURCE_NOT_FOUND` | Unknown academic term ID. |
 | 403 | — | Session lacks `ManageFeeStructure` permission (Registrar, Dean, or Chairperson). |
 
+## Academic performance reports (US-RPT-002)
+
+`GET /api/v1/admin/reports/grade-distribution`, `/standing`, `/retention`, and each `/export`.
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_INPUT` | A missing or malformed `termId`, `courseId`, or `entryYear`, or an export `format` other than `csv` or `pdf`. |
+| 404 | `RESOURCE_NOT_FOUND` | Unknown `termId`, `courseId`, or `programCode`. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Session lacks `ReadAcademicReport`, or is a Finance account. |
+| 200 | (none) | A group of 1 to 4 students has `count: null` and `suppressed: true` (AC-RPT-002.6). |
+
 ## The envelope
 
 Every known application error has the same body:
