@@ -24,6 +24,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.config import settings
@@ -71,6 +73,47 @@ def publish_transactional(db: AsyncSession, event: Event) -> OutboxMessage:
     db.add(message)
     mark_staged(db)
     return message
+
+
+async def publish_once(db: AsyncSession, event: Event, *, key: str) -> bool:
+    """Stage ``event`` unless a message with the same ``key`` already exists.
+
+    Returns whether this call staged it. Like :func:`publish_transactional` it
+    joins the caller's transaction and does not commit. Unlike it, the INSERT
+    runs now: ``ON CONFLICT DO NOTHING`` lets the unique index decide, so two
+    workers handling a duplicate event cannot both stage a message, and losing
+    that race leaves the caller's transaction usable instead of aborted.
+
+    SQL::
+
+        INSERT INTO outbox_messages (id, event_name, payload, status,
+                                     available_at, dedupe_key)
+        VALUES (:id::UUID, :event_name, :payload, :status, :available_at,
+                :dedupe_key)
+        ON CONFLICT (dedupe_key) DO NOTHING
+        RETURNING outbox_messages.id
+    """
+    audit_event = db.info.get("audit_event_handler")
+    if audit_event is not None:
+        audit_event(db, event)
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    staged_id = await db.scalar(
+        insert(OutboxMessage)
+        .values(
+            id=uuid.uuid4(),
+            event_name=event.name,
+            payload=dict(event.payload),
+            status=OutboxStatus.PENDING,
+            available_at=datetime.now(UTC),
+            dedupe_key=key,
+        )
+        .on_conflict_do_nothing(index_elements=[OutboxMessage.dedupe_key])
+        .returning(OutboxMessage.id)
+    )
+    if staged_id is None:
+        return False
+    mark_staged(db)
+    return True
 
 
 async def claim_pending(

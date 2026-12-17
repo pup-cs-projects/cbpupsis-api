@@ -189,7 +189,13 @@ def drain_outbox(db: AsyncSession):
     async def _drain() -> int:
         from cbpupsis_shared import worker
         from cbpupsis_shared.domains.auth import delivery
-        from cbpupsis_shared.domains.notifications import handlers
+        from cbpupsis_shared.domains.notifications import handlers, student_emails
+
+        async def _queue_student_email(event, *, message_id):
+            await student_emails.queue_email_on(db, event, message_id=message_id)
+
+        async def _student_email(event, *, message_id):
+            await student_emails.deliver_email_on(db, event, message_id=message_id)
 
         async def _handle(event, *, message_id):
             await handlers.deliver_event_on(db, event, message_id=message_id)
@@ -216,8 +222,20 @@ def drain_outbox(db: AsyncSession):
         )
         for name in NOTIFICATION_TYPES:
             worker.register_handler(name, _handle)
+        for name in student_emails.SOURCE_EVENTS:
+            worker.register_handler(name, _queue_student_email)
+        for name in student_emails.EMAIL_EVENTS:
+            worker.register_handler(name, _student_email)
         try:
-            return await worker.process_batch(db)
+            # A source event can stage a follow-up message (a student email),
+            # which the worker claims on its next poll. A few rounds settle it.
+            total = 0
+            for _ in range(5):
+                processed = await worker.process_batch(db)
+                if not processed:
+                    break
+                total += processed
+            return total
         finally:
             worker.HANDLERS.clear()
             worker.HANDLERS.update(previous)
@@ -248,6 +266,9 @@ def sent_emails(monkeypatch) -> list[dict[str, str]]:
     monkeypatch.setattr("cbpupsis_shared.domains.auth.delivery.send_email", _capture)
     monkeypatch.setattr(
         "cbpupsis_shared.domains.notifications.channels.send_email", _capture
+    )
+    monkeypatch.setattr(
+        "cbpupsis_shared.domains.notifications.student_emails.send_email", _capture
     )
     return captured
 

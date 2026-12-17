@@ -41,6 +41,24 @@ class Channel(StrEnum):
     # implementation plus an entry here — see channels.py.
 
 
+#: US-ADM-004 student emails. Each is staged as ``email.<template>`` and keyed
+#: ``<template>:<id>:<student>``; see student_emails.py.
+EMAIL_EVENT_PREFIX = "email."
+GRADES_POSTED_EMAIL = "grades_posted"
+ENROLLMENT_CONFIRMED_EMAIL = "enrollment_confirmed"
+PAYMENT_RECEIPT_EMAIL = "payment_receipt"
+PAYMENT_OVERDUE_EMAIL = "payment_overdue"
+
+#: The source events those emails listen for. Literals rather than imports:
+#: a domain may import another domain only through its service or client, and
+#: the event name is the contract between them, as in NOTIFICATION_TYPES below.
+GRADES_FINALIZED_EVENT = "grading.grades_finalized"
+OFFICIALLY_ENROLLED_EVENT = "enrollment.officially_enrolled"
+#: Not published yet: #85 publishes it when a payment settles.
+PAYMENT_SETTLED_EVENT = "billing.payment_settled"
+ACCOUNT_OVERDUE_EVENT = "billing.account_overdue"
+
+
 @dataclass(frozen=True)
 class NotificationTypeSpec:
     """What a notification type is and how it is delivered by default."""
@@ -54,6 +72,14 @@ class NotificationTypeSpec:
     #: its victim, so it must not be silenceable. Encoding that as data next to
     #: the channel list stops an opt-out UI from accidentally covering it.
     optional: bool = True
+    #: Channels that stay on even when the type is optional: a grade posting
+    #: may be switched off by email, but the in-app entry is the record that
+    #: a grade exists, so it cannot be.
+    locked_channels: tuple[Channel, ...] = ()
+    #: The student email template (``student_emails.py``) that sends this
+    #: type's email exactly once. When set, the generic pipeline delivers
+    #: only the other channels, so the email is never sent twice.
+    email_template: str | None = None
 
 
 #: Every notification type the application understands, and how it is delivered.
@@ -62,8 +88,11 @@ class NotificationTypeSpec:
 #: type is opt-outable — the same "declare it as data" approach the IAM seed
 #: takes with permissions.
 NOTIFICATION_TYPES: dict[str, NotificationTypeSpec] = {
-    "billing.account_overdue": NotificationTypeSpec(
-        default_channels=(Channel.EMAIL, Channel.IN_APP)
+    # US-ADM-004: an overdue notice is always sent, once per due date.
+    ACCOUNT_OVERDUE_EVENT: NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP),
+        optional=False,
+        email_template=PAYMENT_OVERDUE_EMAIL,
     ),
     "enrollment.waiver_decided": NotificationTypeSpec(
         default_channels=(Channel.IN_APP,), optional=False
@@ -94,8 +123,12 @@ NOTIFICATION_TYPES: dict[str, NotificationTypeSpec] = {
     "enrollment.add_drop_decided": NotificationTypeSpec(
         default_channels=(Channel.IN_APP,)
     ),
-    "grading.grades_finalized": NotificationTypeSpec(
-        default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
+    # US-ADM-004: the email follows the student's preference; the in-app
+    # entry is always created.
+    GRADES_FINALIZED_EVENT: NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP),
+        locked_channels=(Channel.IN_APP,),
+        email_template=GRADES_POSTED_EMAIL,
     ),
     "faculty.roster_updated": NotificationTypeSpec(
         default_channels=(Channel.EMAIL, Channel.IN_APP)
