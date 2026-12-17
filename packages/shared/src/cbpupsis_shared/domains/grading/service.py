@@ -82,6 +82,7 @@ from cbpupsis_shared.domains.grading.schemas import (
     IncompleteCompletionRead,
     IncompleteCompletionSummaryRead,
     IncompleteGradeRead,
+    PostedGradeRead,
     SaveGradeDraftRequest,
     ScholasticStandingRead,
     SectionGradeEntryRead,
@@ -2278,6 +2279,38 @@ async def sync_term_standings(
         if standing is not None and row.academic_standing != standing:
             row.academic_standing = standing
             row.calculated_at = calculated_at
+
+
+async def posted_grade_for(
+    db: AsyncSession, *, student_id: uuid.UUID, section_id: uuid.UUID
+) -> PostedGradeRead | None:
+    """Return ``student_id``'s posted final grade in ``section_id``, else None.
+
+    Posted means finalized and locked with a final mark and a submission time,
+    the same test Correction of Entry applies. A draft, a missing grade, or a
+    section the student never took all answer None, so callers can return one
+    opaque 404 for every case.
+    """
+    attempts = await enrollment.record_enrollments(db, student_id)
+    matches = [row for row in attempts if row.section_id == section_id]
+    if len(matches) != 1:
+        return None
+    grade = await repository.get_grade_for_enrollment(db, matches[0].id)
+    if (
+        grade is None
+        or grade.is_draft
+        or not grade.is_locked
+        or not grade.final_grade
+        or grade.submitted_at is None
+    ):
+        return None
+    return PostedGradeRead(
+        grade_id=grade.id,
+        enrollment_id=matches[0].id,
+        section_id=section_id,
+        final_grade=grade.final_grade,
+        posted_at=utc(grade.submitted_at),
+    )
 
 
 async def grade_distribution_counts(

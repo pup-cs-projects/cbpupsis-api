@@ -782,6 +782,22 @@ async def list_student_term_gpas_for_term(
     )
 
 
+async def get_grade_for_enrollment(
+    db: AsyncSession, enrollment_id: uuid.UUID
+) -> StudentGrade | None:
+    """Return the grade row of one enrollment, without a lock.
+
+    SQL::
+
+        SELECT * FROM student_grades WHERE enrollment_item_id = :enrollment_id;
+    """
+    return await db.scalar(
+        select(StudentGrade)
+        .where(StudentGrade.enrollment_item_id == enrollment_id)
+        .execution_options(populate_existing=True)
+    )
+
+
 async def grade_distribution_counts(
     db: AsyncSession,
     *,
