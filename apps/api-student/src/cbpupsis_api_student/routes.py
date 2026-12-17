@@ -55,6 +55,12 @@ from cbpupsis_api_student.domains.student_standing.router import (
 from cbpupsis_shared.application import RouterMount
 from cbpupsis_shared.domains.auth.dependencies import CurrentUser
 from cbpupsis_shared.domains.iam.dependencies import require_permission
+from cbpupsis_shared.domains.records_requests.router import (
+    public_router as records_public_router,
+)
+from cbpupsis_shared.domains.records_requests.router import (
+    student_router as records_student_router,
+)
 from cbpupsis_shared.domains.shift_requests.constants import CREATE_SHIFT_REQUEST
 from cbpupsis_shared.domains.shift_requests.router import (
     build_student_router as build_shift_requests_student_router,
@@ -90,6 +96,12 @@ PAYMENTS = RouterMount(payments_router, "/student/payments", "student-payments")
 PAYMENT_WEBHOOKS = RouterMount(
     payments_public_router, "/public/payments", "payment-webhooks"
 )
+RECORDS_REQUESTS = RouterMount(
+    records_student_router, "/student/records-requests", "student-records-requests"
+)
+PUBLIC_RECORDS_VERIFY = RouterMount(
+    records_public_router, "/public/records", "public-records"
+)
 SHIFT_REQUESTS = RouterMount(
     build_shift_requests_student_router(_shift_request_student),
     "/student/shift-requests",
@@ -113,6 +125,8 @@ MOUNTS: tuple[RouterMount, ...] = (
     GOOGLE_CALENDAR,
     PAYMENTS,
     PAYMENT_WEBHOOKS,
+    RECORDS_REQUESTS,
+    PUBLIC_RECORDS_VERIFY,
     SHIFT_REQUESTS,
     RouterMount(cor_router, "", "student-certificate"),
     RouterMount(cor_public_router, "", "public-certificate"),

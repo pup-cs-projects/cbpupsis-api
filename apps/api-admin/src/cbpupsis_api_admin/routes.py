@@ -63,6 +63,13 @@ from cbpupsis_shared.domains.enrollment.constants import (
     READ_WAIVER_REQUEST,
 )
 from cbpupsis_shared.domains.enrollment.router import build_admin_router
+from cbpupsis_shared.domains.records_requests.constants import (
+    ISSUE_RECORDS,
+    READ_RECORDS_REQUEST,
+)
+from cbpupsis_shared.domains.records_requests.router import (
+    build_admin_router as build_records_requests_admin_router,
+)
 from cbpupsis_shared.domains.shift_requests.constants import (
     DECIDE_SHIFT_REQUEST,
     READ_SHIFT_REQUEST,
@@ -151,6 +158,14 @@ MOUNTS: tuple[RouterMount, ...] = (
         evaluation_results_router,
         "/admin/evaluation-results",
         "admin-evaluation-results",
+    ),
+    RouterMount(
+        build_records_requests_admin_router(
+            require_admin_permission(READ_RECORDS_REQUEST),
+            require_admin_permission(ISSUE_RECORDS),
+        ),
+        "/admin/records-requests",
+        "admin-records-requests",
     ),
 )
 

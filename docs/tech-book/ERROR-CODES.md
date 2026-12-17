@@ -11,7 +11,7 @@ Add the row in the same commit as the code that raises it.
 | | |
 |---|---|
 | **Last updated** | 2026-12-17 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, `grade_appeals`, and `shift_requests` in `packages/shared`; `items`, `student_profile`, and `petitions` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, `grade_appeals`, `shift_requests`, and `records_requests` in `packages/shared`; `items`, `student_profile`, and `petitions` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
 
 ## Faculty evaluation (US-FORM-001)
 
@@ -113,6 +113,7 @@ private/no-store. See [STUDENT-GRADES.md](STUDENT-GRADES.md).
 | 409 | `ENROLL_FINANCIAL_HOLD` | An unresolved financial hold blocks submission. `details` includes the office and outstanding amount. |
 | 409 | `ENROLL_HOLD_ACTIVE` | An unresolved administrative or disciplinary hold blocks submission. `details` includes the office and hold type. |
 | 409 | `ENROLL_STANDING_BLOCKED` | Stored College Dropping or University Dismissal standing blocks submission. |
+| 409 | `ENROLL_TRANSFERRED_OUT` | Enrollment is blocked because a Certificate of Honorable Dismissal has already been issued for the student. |
 | 409 | `ENROLL_SECTION_FULL` | A selected section had no seat at commit time. `details` includes the section id. |
 | 422 | `DECISION_REMARKS_REQUIRED` | A Dean rejected an overload request without non-blank remarks. |
 | 409 | `REQUEST_ALREADY_DECIDED` | An overload request already has an approved or rejected decision. |
@@ -121,6 +122,19 @@ private/no-store. See [STUDENT-GRADES.md](STUDENT-GRADES.md).
 standing, and missing curriculum load as `isEligible: false` reasons in a 200
 response. Those are state, not request errors. Missing `ReadEnrollment` remains
 the standard 403 missing-permission response.
+
+## Records requests (US-FORM-005)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 409 | `RECORDS_CLEARANCE_INCOMPLETE` | The Registrar attempted to issue a transcript or honorable dismissal while the student has open holds; `details.holds[]` lists each open hold. |
+| 409 | `REQUEST_ALREADY_DECIDED` | The records request has already been issued or rejected. |
+| 409 | `RECORDS_DOCUMENT_NOT_ISSUED` | A student attempted to download a document for a request that has not been issued. |
+| 422 | `DECISION_REMARKS_REQUIRED` | The Registrar rejected a records request without non-blank remarks. |
+| 404 | `RESOURCE_NOT_FOUND` | Unknown request, non-owner student reading/downloading another student's request or document, non-student session on student records routes, or unknown verification code. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Admin role lacks `ReadRecordsRequest` or `IssueRecords` (for example Finance on list/decide, or Dean/Chair on `PATCH`). |
+| 503 | `RECORDS_DOCUMENT_UNAVAILABLE` | PDF rendering failed or timed out while issuing the official document. |
+| 429 | `rate_limited` | More than ten `GET /api/v1/public/records/verify/{code}` checks per minute per IP. |
 
 ## Add and drop requests (US-ENRL-004)
 

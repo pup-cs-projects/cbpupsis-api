@@ -133,6 +133,18 @@ PERMISSIONS: list[tuple[str, str]] = [
     ("CreateStandingAppeal", "File an appeal against your academic standing"),
     ("ReadStandingAppeal", "Read academic standing appeals within your scope"),
     ("DecideStandingAppeal", "Grant or deny an in-scope academic standing appeal"),
+    (
+        "CreateRecordsRequest",
+        "File and read your own transcript or honorable dismissal requests",
+    ),
+    (
+        "ReadRecordsRequest",
+        "Read records requests within your administrative scope",
+    ),
+    (
+        "IssueRecords",
+        "Issue or reject student transcript and honorable dismissal requests",
+    ),
     ("CreateShiftRequest", "File your own program shift request"),
     ("ReadShiftRequest", "Read program shift requests within your Admin scope"),
     (
@@ -203,6 +215,9 @@ POLICIES: dict[str, list[str]] = {
     "StandingAppealAuthor": ["CreateStandingAppeal", "ReadStandingAppeal"],
     "StandingAppealReader": ["ReadStandingAppeal"],
     "StandingAppealAdmin": ["ReadStandingAppeal", "DecideStandingAppeal"],
+    "RecordsRequestAuthor": ["CreateRecordsRequest"],
+    "RecordsRequestReader": ["ReadRecordsRequest"],
+    "RecordsRequestAdmin": ["ReadRecordsRequest", "IssueRecords"],
     "ShiftRequestAuthor": ["CreateShiftRequest"],
     "ShiftRequestReader": ["ReadShiftRequest"],
     "ShiftRequestAdmin": ["ReadShiftRequest", "DecideShiftRequest"],
@@ -241,18 +256,21 @@ GROUPS: dict[str, list[str]] = {
     CHAIR_GROUP: [
         "CourseSectionModerator",
         "StandingAppealReader",
+        "RecordsRequestReader",
         "ShiftRequestReader",
         "GradeAppealAdmin",
     ],
     DEAN_GROUP: [
         "CurriculumModerator",
         "StandingAppealAdmin",
+        "RecordsRequestReader",
         "ShiftRequestAdmin",
         "GradeAppealReader",
     ],
     REGISTRAR_GROUP: [
         "GradeModerator",
         "StandingAppealReader",
+        "RecordsRequestAdmin",
         "ShiftRequestAdmin",
         "GradeAppealReader",
     ],
@@ -286,6 +304,7 @@ GROUPS: dict[str, list[str]] = {
         "FacultyEvaluationAuthor",
         "AcademicStandingReader",
         "StandingAppealAuthor",
+        "RecordsRequestAuthor",
         "ShiftRequestAuthor",
         "GradeAppealAuthor",
         "PetitionReader",
