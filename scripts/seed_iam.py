@@ -129,6 +129,10 @@ PERMISSIONS: list[tuple[str, str]] = [
     ("CreateStandingAppeal", "File an appeal against your academic standing"),
     ("ReadStandingAppeal", "Read academic standing appeals within your scope"),
     ("DecideStandingAppeal", "Grant or deny an in-scope academic standing appeal"),
+    (
+        "ManageAcademicCalendar",
+        "Create, edit, and extend term dates, periods, and holidays",
+    ),
 ]
 
 #: Policies as reusable bundles of the permissions above. name -> [actions]
@@ -181,6 +185,7 @@ POLICIES: dict[str, list[str]] = {
     "StandingAppealAuthor": ["CreateStandingAppeal", "ReadStandingAppeal"],
     "StandingAppealReader": ["ReadStandingAppeal"],
     "StandingAppealAdmin": ["ReadStandingAppeal", "DecideStandingAppeal"],
+    "AcademicCalendarAdmin": ["ManageAcademicCalendar"],
 }
 
 #: Policies reserved for the separate Superadmin role. They are seeded now
@@ -210,7 +215,11 @@ GROUPS: dict[str, list[str]] = {
     ADVISOR_GROUP: ["AdvisingRecordReader"],
     CHAIR_GROUP: ["CourseSectionModerator", "StandingAppealReader"],
     DEAN_GROUP: ["CurriculumModerator", "StandingAppealAdmin"],
-    REGISTRAR_GROUP: ["GradeModerator", "StandingAppealReader"],
+    REGISTRAR_GROUP: [
+        "GradeModerator",
+        "StandingAppealReader",
+        "AcademicCalendarAdmin",
+    ],
     FINANCE_GROUP: ["BillingAdmin"],
     # Admin is one authenticated role whose position controls data scope. Its
     # product permissions (Home, Calendar, Courses, Enrollment) will be attached
