@@ -54,7 +54,7 @@ PAYMENT_OVERDUE_EMAIL = "payment_overdue"
 #: the event name is the contract between them, as in NOTIFICATION_TYPES below.
 GRADES_FINALIZED_EVENT = "grading.grades_finalized"
 OFFICIALLY_ENROLLED_EVENT = "enrollment.officially_enrolled"
-#: Not published yet: #85 publishes it when a payment settles.
+#: Published by billing when a payment settles (`_settle_locked`).
 PAYMENT_SETTLED_EVENT = "billing.payment_settled"
 ACCOUNT_OVERDUE_EVENT = "billing.account_overdue"
 
