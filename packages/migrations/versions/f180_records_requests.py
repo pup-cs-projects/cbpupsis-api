@@ -1,7 +1,7 @@
 """Add records_requests table and runtime ACL grants (US-FORM-005).
 
 Revision ID: f180_records_requests
-Revises: a110_backup_jobs
+Revises: h204_shift_requests
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "f180_records_requests"
-down_revision = "a110_backup_jobs"
+down_revision = "h204_shift_requests"
 branch_labels = None
 depends_on = None
 

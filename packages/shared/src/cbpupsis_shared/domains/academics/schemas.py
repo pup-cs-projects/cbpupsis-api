@@ -24,9 +24,11 @@ class AcademicTermRead(BaseModel):
     early_enrollment_end: datetime | None = None
     regular_enrollment_start: datetime | None = None
     regular_enrollment_end: datetime | None = None
+    late_enrollment_start: datetime | None = None
     late_enrollment_end: datetime | None = None
     add_drop_deadline: datetime | None = None
     grade_submission_deadline: datetime | None = None
+    final_exams_start: date | None = None
 
 
 class AcademicPeriodRead(BaseModel):
@@ -67,5 +69,6 @@ class TermRead(BaseModel):
 
 class HolidayRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+    title: str | None = None
     start_date: date
     end_date: date | None

@@ -1,14 +1,14 @@
 """Add shift_requests table for US-FORM-004.
 
 Revision ID: h204_shift_requests
-Revises: a110_backup_jobs
+Revises: s6_acad003_calendar
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "h204_shift_requests"
-down_revision = "a110_backup_jobs"
+down_revision = "s6_acad003_calendar"
 branch_labels = None
 depends_on = None
 

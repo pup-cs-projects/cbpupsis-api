@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from cbpupsis_shared.domains.academic_calendar import client as academic_calendar
 from cbpupsis_shared.domains.academic_standing import client as academic_standing
 from cbpupsis_shared.domains.academics import client as academics
 from cbpupsis_shared.domains.academics.schemas import AcademicTermRead
@@ -45,29 +46,27 @@ def _term_type(term: AcademicTermRead) -> str:
 def _add_drop_period(
     term: AcademicTermRead, *, as_of: datetime
 ) -> EnrollmentPeriodRead | None:
-    # Same window the add and drop filing check enforces.
-    start = term.regular_enrollment_start or term.early_enrollment_start
-    end = term.add_drop_deadline
-    if start is None or end is None:
+    # Same calendar window the add and drop filing check enforces (US-ACAD-003).
+    window = academic_calendar.add_drop_window(term)
+    if window is None:
         return None
-    start_utc = _utc(start)
-    end_utc = _utc(end)
+    start_utc, end_utc = window
     return EnrollmentPeriodRead(
-        start=start_utc, end=end_utc, is_open=start_utc <= as_of <= end_utc
+        start=start_utc,
+        end=end_utc,
+        is_open=academic_calendar.is_open(window, as_of),
     )
 
 
 def _period(term: AcademicTermRead, *, as_of: datetime) -> EnrollmentPeriodRead:
-    start = term.early_enrollment_start or term.regular_enrollment_start
-    end = term.late_enrollment_end or term.regular_enrollment_end
-    if start is None or end is None:
+    window = academic_calendar.enrollment_window(term)
+    if window is None:
         raise ResourceNotFoundError
-    start_utc = _utc(start)
-    end_utc = _utc(end)
+    start_utc, end_utc = window
     return EnrollmentPeriodRead(
         start=start_utc,
         end=end_utc,
-        is_open=start_utc <= as_of <= end_utc,
+        is_open=academic_calendar.is_open(window, as_of),
     )
 
 

@@ -82,6 +82,7 @@ ADMIN_POSITION_POLICIES: dict[str, tuple[str, ...]] = {
         "GradeAppealReader",
     ),
     "registrar": (
+        "AcademicCalendarAdmin",
         "GradeCorrectionAdmin",
         "AddDropRequestReader",
         "CatalogReader",

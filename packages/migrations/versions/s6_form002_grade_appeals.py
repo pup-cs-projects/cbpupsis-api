@@ -5,14 +5,14 @@ A partial unique index allows at most one open (``PENDING_FACULTY`` or
 ``PENDING_CHAIR``) appeal per grade.
 
 Revision ID: s6_form002_grade_appeals
-Revises: a110_backup_jobs
+Revises: f180_records_requests
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "s6_form002_grade_appeals"
-down_revision = "a110_backup_jobs"
+down_revision = "f180_records_requests"
 branch_labels = None
 depends_on = None
 

@@ -162,6 +162,10 @@ PERMISSIONS: list[tuple[str, str]] = [
         "DecideEscalatedGradeAppeal",
         "Approve or reject an escalated grade appeal in your department",
     ),
+    (
+        "ManageAcademicCalendar",
+        "Create, edit, and extend term dates, periods, and holidays",
+    ),
 ]
 
 #: Policies as reusable bundles of the permissions above. name -> [actions]
@@ -226,6 +230,7 @@ POLICIES: dict[str, list[str]] = {
     "FacultyGradeAppealAdmin": ["DecideGradeAppeal"],
     "GradeAppealReader": ["ReadGradeAppeal"],
     "GradeAppealAdmin": ["ReadGradeAppeal", "DecideEscalatedGradeAppeal"],
+    "AcademicCalendarAdmin": ["ManageAcademicCalendar"],
 }
 
 #: Policies reserved for the separate Superadmin role. They are seeded now
@@ -273,6 +278,7 @@ GROUPS: dict[str, list[str]] = {
         "RecordsRequestAdmin",
         "ShiftRequestAdmin",
         "GradeAppealReader",
+        "AcademicCalendarAdmin",
     ],
     FINANCE_GROUP: ["BillingAdmin"],
     # Admin is one authenticated role whose position controls data scope. Its
