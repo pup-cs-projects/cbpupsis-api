@@ -52,6 +52,7 @@ def _read(row) -> WaiverRead:
         review_remarks=row.review_remarks,
         vpaa_reference=row.vpaa_token,
         created_at=row.created_at,
+        decided_at=row.vpaa_approved_at if row.state == "APPROVED" else None,
     )
 
 

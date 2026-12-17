@@ -18,6 +18,7 @@ from cbpupsis_shared.domains.grade_appeals.service import (
     get_student_appeal,
     list_admin_appeals,
     list_faculty_appeals,
+    list_student_appeals,
 )
 
 __all__ = [
@@ -34,4 +35,5 @@ __all__ = [
     "get_student_appeal",
     "list_admin_appeals",
     "list_faculty_appeals",
+    "list_student_appeals",
 ]

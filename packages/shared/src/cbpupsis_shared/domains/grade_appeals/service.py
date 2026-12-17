@@ -294,6 +294,15 @@ async def get_student_appeal(
     return result
 
 
+@logged("grade_appeals.list_student_appeals", fields=("student_id",))
+async def list_student_appeals(
+    db: AsyncSession, *, student_id: uuid.UUID
+) -> list[GradeAppealRead]:
+    """Every appeal the caller filed, newest first. No reviewer id."""
+    rows = await repository.list_student_appeals(db, student_id)
+    return await _hydrate(db, rows, with_student=False)
+
+
 def _page_args(limit: int, offset: int) -> None:
     if not 1 <= limit <= 100 or offset < 0:
         raise GradeAppealValidationError("Invalid pagination.")

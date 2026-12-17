@@ -11,7 +11,7 @@ Add the row in the same commit as the code that raises it.
 | | |
 |---|---|
 | **Last updated** | 2026-12-17 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, and `grade_appeals` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, and `grade_appeals` in `packages/shared`; `items`, `student_profile`, and `petitions` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
 
 ## Faculty evaluation (US-FORM-001)
 
@@ -23,6 +23,15 @@ Add the row in the same commit as the code that raises it.
 
 Registrar and Finance hold no `ReadAllFacultyEvaluation`, so the admin results endpoint
 answers them 403 `AUTH_INSUFFICIENT_ROLE`. Session and MFA contracts also apply.
+
+## Petitions list (US-FORM-003)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_INPUT` | `GET /api/v1/student/petitions` got an unknown `kind` or `status`, a `limit` outside 1 to 50, or a negative `offset`. Returns `field`, and `allowed` for `kind` and `status`. A kind whose owning domain is not on `dev` yet is unknown. |
+
+The list answers only the caller's own requests, so it has no 404. Missing
+`ReadOwnPetition` is the standard 403 missing-permission response.
 
 ## Grade appeals (US-FORM-002)
 

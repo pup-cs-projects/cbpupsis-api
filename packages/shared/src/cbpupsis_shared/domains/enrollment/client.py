@@ -103,6 +103,7 @@ __all__ = [
     "list_overload_requests",
     "list_sections_enrollments",
     "list_student_add_drop_requests",
+    "list_student_overload_requests",
     "list_student_waivers",
     "list_term_course_enrollments",
     "read_assessment",
@@ -151,6 +152,12 @@ async def list_overload_requests(
         department=department,
         college=college,
     )
+
+
+async def list_student_overload_requests(
+    db: AsyncSession, *, student_id: uuid.UUID
+) -> list[OverloadRequestRead]:
+    return await service.list_student_overload_requests(db, student_id=student_id)
 
 
 async def decide_overload_request(

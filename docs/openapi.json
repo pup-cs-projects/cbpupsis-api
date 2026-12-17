@@ -2431,6 +2431,112 @@
         }
       }
     },
+    "/api/v1/student/petitions": {
+      "get": {
+        "tags": [
+          "student-petitions"
+        ],
+        "summary": "List Petitions",
+        "description": "Every request the caller filed, from every form, newest first.",
+        "operationId": "list_student_petitions",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ADD_DROP, OVERLOAD, WAIVER, GRADE_APPEAL, or STANDING_APPEAL.",
+              "title": "Kind"
+            },
+            "description": "ADD_DROP, OVERLOAD, WAIVER, GRADE_APPEAL, or STANDING_APPEAL."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "SUBMITTED, PENDING_REVIEW, APPROVED, or REJECTED.",
+              "title": "Status"
+            },
+            "description": "SUBMITTED, PENDING_REVIEW, APPROVED, or REJECTED."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "1 to 50.",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "1 to 50."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetitionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: unknown kind or status, or limit outside 1 to 50. Returns field and, for kind and status, allowed."
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "ReadOwnPetition permission is required."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/student/enrollment/waiver": {
       "get": {
         "tags": [
@@ -17972,6 +18078,107 @@
         "title": "PermissionRead",
         "description": "Permission as returned by the API."
       },
+      "PetitionItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "filedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Filedat"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "filedAt",
+          "status"
+        ],
+        "title": "PetitionItem",
+        "description": "One filed request. No reviewer name or id, by design (AC-FORM-003.3)."
+      },
+      "PetitionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PetitionItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "PetitionPage"
+      },
       "PolicyCreate": {
         "properties": {
           "name": {
@@ -21139,6 +21346,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Createdat"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
           }
         },
         "additionalProperties": false,

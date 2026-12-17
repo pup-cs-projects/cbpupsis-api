@@ -1019,6 +1019,15 @@ async def list_overload_requests(
     ]
 
 
+async def list_student_overload_requests(
+    db: AsyncSession, *, student_id: uuid.UUID
+) -> list[OverloadRequestRead]:
+    """Return only the overload requests ``student_id`` filed, newest first."""
+    return await _overload_request_reads(
+        db, await repository.list_student_overload_requests(db, student_id)
+    )
+
+
 async def decide_overload_request(
     db: AsyncSession,
     *,

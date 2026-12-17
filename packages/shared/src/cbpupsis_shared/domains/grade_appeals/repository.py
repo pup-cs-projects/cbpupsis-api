@@ -137,3 +137,22 @@ async def list_overdue_pending_for_update(
             .execution_options(populate_existing=True)
         )
     )
+
+
+async def list_student_appeals(
+    db: AsyncSession, student_id: uuid.UUID
+) -> list[GradeAppeal]:
+    """Every appeal one student filed, newest first.
+
+    SQL::
+
+        SELECT * FROM grade_appeals WHERE student_id = :student_id
+        ORDER BY created_at DESC, id DESC;
+    """
+    return list(
+        await db.scalars(
+            select(GradeAppeal)
+            .where(GradeAppeal.student_id == student_id)
+            .order_by(GradeAppeal.created_at.desc(), GradeAppeal.id.desc())
+        )
+    )

@@ -130,6 +130,7 @@ PERMISSIONS: list[tuple[str, str]] = [
     ("ReadStandingAppeal", "Read academic standing appeals within your scope"),
     ("DecideStandingAppeal", "Grant or deny an in-scope academic standing appeal"),
     ("CreateGradeAppeal", "File and read your own grade appeals"),
+    ("ReadOwnPetition", "List every request and petition you have filed"),
     (
         "DecideGradeAppeal",
         "Approve or reject grade appeals on the sections you teach",
@@ -192,6 +193,7 @@ POLICIES: dict[str, list[str]] = {
     "StandingAppealReader": ["ReadStandingAppeal"],
     "StandingAppealAdmin": ["ReadStandingAppeal", "DecideStandingAppeal"],
     "GradeAppealAuthor": ["CreateGradeAppeal"],
+    "PetitionReader": ["ReadOwnPetition"],
     "FacultyGradeAppealAdmin": ["DecideGradeAppeal"],
     "GradeAppealReader": ["ReadGradeAppeal"],
     "GradeAppealAdmin": ["ReadGradeAppeal", "DecideEscalatedGradeAppeal"],
@@ -260,6 +262,7 @@ GROUPS: dict[str, list[str]] = {
         "AcademicStandingReader",
         "StandingAppealAuthor",
         "GradeAppealAuthor",
+        "PetitionReader",
     ],
     SUPERADMIN_GROUP: list(POLICIES),
 }
