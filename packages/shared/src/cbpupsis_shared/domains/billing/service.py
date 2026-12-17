@@ -20,10 +20,16 @@ from cbpupsis_shared.domains.academics import client as academics_client
 from cbpupsis_shared.domains.audit import client as audit_client
 from cbpupsis_shared.domains.auth.exceptions import ResourceNotFoundError
 from cbpupsis_shared.domains.billing import repository
-from cbpupsis_shared.domains.billing.assessment import refresh_current_subsidy
+from cbpupsis_shared.domains.billing.assessment import (
+    parse_stored_assessment,
+    reconcile_with_profile,
+    refresh_current_subsidy,
+)
 from cbpupsis_shared.domains.billing.constants import (
     IDEMPOTENCY_COMPLETED,
     IDEMPOTENCY_PROCESSING,
+    LATE_PAYMENT_FINE,
+    MAX_ACCOUNT_AMOUNT,
     PAYMENT_FAILED,
     PAYMENT_PAID,
     PAYMENT_PENDING,
@@ -31,6 +37,7 @@ from cbpupsis_shared.domains.billing.constants import (
 )
 from cbpupsis_shared.domains.billing.exceptions import (
     AmountExceedsBalanceError,
+    BillingAccountUnavailableError,
     FeeStructureInUseError,
     FeeValidationError,
     IdempotencyKeyRequiredError,
@@ -38,7 +45,11 @@ from cbpupsis_shared.domains.billing.exceptions import (
     InstallmentSumInvalidError,
     PaymentInProgressError,
 )
-from cbpupsis_shared.domains.billing.overdue import account_balance, stage_overdue
+from cbpupsis_shared.domains.billing.overdue import (
+    account_balance,
+    late_penalty_due,
+    stage_overdue,
+)
 from cbpupsis_shared.domains.billing.provider import (
     GatewayCustomer,
     GatewayRejected,
@@ -62,6 +73,7 @@ from cbpupsis_shared.domains.billing.schemas import (
 )
 from cbpupsis_shared.domains.curriculum import client as curriculum_client
 from cbpupsis_shared.domains.users import client as users_client
+from cbpupsis_shared.domains.users.schemas import StudentProfileRead
 from cbpupsis_shared.outbox import publish_transactional
 
 logger = logging.getLogger(__name__)
@@ -116,6 +128,89 @@ async def get_student_holds(
                 await stage_overdue(db, account, as_of=as_of)
     stored = await repository.list_unresolved_student_holds(db, student_id)
     outstanding = await repository.get_total_outstanding_balance(db, student_id)
+    return _build_holds(stored, outstanding, has_academic_hold=has_academic_hold)
+
+
+async def get_student_holds_read_only(
+    db: AsyncSession,
+    *,
+    student_id: uuid.UUID,
+    profile: StudentProfileRead | None,
+    current_term_id: uuid.UUID | None,
+    as_of: datetime | None = None,
+) -> list[HoldRead]:
+    """The holds ``get_student_holds`` returns, without locking or writing.
+
+    For read-only pages (the student dashboard, #338). The reconciling path
+    locks the current-term account (``FOR UPDATE``), re-reads the profile and
+    account, and stages a subsidy refresh and overdue fine that a GET never
+    commits. Here the same reconciliation is projected in memory from one
+    unlocked account read: the shown balance is the one the reconciling path
+    would show, and nothing is written, audited, or published. The caller
+    passes the profile and current term it already loaded.
+    """
+    stored = await repository.list_unresolved_student_holds(db, student_id)
+    outstanding = await repository.get_total_outstanding_balance(db, student_id)
+    if profile is not None and current_term_id is not None:
+        account = await repository.get_student_billing_account(
+            db, student_id, current_term_id
+        )
+        if account is not None:
+            outstanding = _project_outstanding(
+                outstanding, account, profile, as_of or datetime.now(UTC)
+            )
+    return _build_holds(
+        stored,
+        outstanding,
+        has_academic_hold=profile.has_academic_hold if profile else False,
+    )
+
+
+def _project_outstanding(
+    outstanding: Decimal,
+    account,
+    profile: StudentProfileRead,
+    now: datetime,
+) -> Decimal:
+    """Swap the current-term account's stored balance for its reconciled one.
+
+    Mirrors ``refresh_current_subsidy`` then ``stage_overdue``: an account
+    without a valid snapshot for the student's program is left as stored.
+    """
+    stored = parse_stored_assessment(
+        account, account.student_id, account.academic_term_id
+    )
+    if stored is None or stored.inputs.program_id != profile.program_id:
+        return outstanding
+    reconciled = reconcile_with_profile(stored, profile)
+    gross = account.gross_amount
+    subsidy = account.fhe_subsidy_amount
+    if reconciled is not stored:
+        gross = Decimal(reconciled.assessment.amountAssessed)
+        subsidy = Decimal(reconciled.assessment.subsidyApplied)
+        if gross - subsidy + account.late_penalty_amount > MAX_ACCOUNT_AMOUNT:
+            raise BillingAccountUnavailableError
+    penalty = account.late_penalty_amount
+    if late_penalty_due(account, now, gross=gross, subsidy=subsidy):
+        penalty = LATE_PAYMENT_FINE
+    stored_balance = (
+        account.gross_amount
+        + account.late_penalty_amount
+        - account.fhe_subsidy_amount
+        - account.amount_paid
+    )
+    projected = gross + penalty - subsidy - account.amount_paid
+    if projected == stored_balance:
+        return outstanding
+    return outstanding - max(stored_balance, Decimal(0)) + max(projected, Decimal(0))
+
+
+def _build_holds(
+    stored: list,
+    outstanding: Decimal,
+    *,
+    has_academic_hold: bool,
+) -> list[HoldRead]:
     holds = [
         HoldRead(
             type=row.hold_type,

@@ -99,6 +99,24 @@ MESSAGES_BY_EVENT: dict[str, tuple[str, str]] = {
         "Academic standing appeal reviewed",
         "A College Dean has decided your academic standing appeal.",
     ),
+    "form.shift_request_decided": (
+        "Shift request updated",
+        "A decision was recorded on your program shift request.",
+    ),
+    "grade_appeals.decided": (
+        "Grade appeal decided",
+        "Your grade appeal has been decided.",
+    ),
+    "grade_appeals.escalated": (
+        "Grade appeal sent to the Department Chair",
+        "A grade appeal had no faculty decision in 14 days and was sent to the "
+        "Department Chair.",
+    ),
+    "grade_appeals.correction_required": (
+        "Grade appeal approved: file a Correction of Entry",
+        "The Department Chair approved a grade appeal on your section. Approval "
+        "does not change the mark; file a Correction of Entry to change it.",
+    ),
 }
 
 
@@ -165,9 +183,55 @@ def render(event: Event) -> RenderedNotification:
         body = f"Your academic standing appeal has been {verb}."
         if remarks:
             body += f" Remarks: {remarks}"
+    elif event.name == "form.shift_request_decided":
+        step = str(event.payload.get("step") or "REVIEW").replace("_", " ").title()
+        decision = str(event.payload.get("decision") or "DECIDED").upper()
+        target_code = event.payload.get("target_program_code") or "target program"
+        remarks = event.payload.get("remarks")
+        title = f"Shift request {decision.lower()} ({step})"
+        body = (
+            f"Your shift request to {target_code} was {decision.lower()} at step "
+            f"{step}."
+        )
+        if remarks:
+            body += f" Remarks: {remarks}"
+    elif event.name.startswith("grade_appeals."):
+        title, body = _grade_appeal_message(event, title, body)
     return RenderedNotification(
         notification_type=event.name,
         title=title,
         body=body,
         payload=dict(event.payload),
     )
+
+
+def _grade_appeal_message(event: Event, title: str, body: str) -> tuple[str, str]:
+    """Name the course, never the mark: email leaves through Resend (RA 10173)."""
+    course_code = event.payload.get("course_code") or "your course"
+    if event.name == "grade_appeals.decided":
+        approved = str(event.payload.get("state", "")).upper() == "APPROVED"
+        verb = "approved" if approved else "rejected"
+        title = f"Grade appeal {verb} for {course_code}"
+        body = f"Your grade appeal for {course_code} was {verb}."
+        if approved:
+            body += (
+                " Approval does not change the mark by itself; your faculty member "
+                "files a Correction of Entry if the grade changes."
+            )
+        remarks = event.payload.get("remarks")
+        if remarks:
+            body += f" Remarks: {remarks}"
+    elif event.name == "grade_appeals.escalated":
+        title = f"Grade appeal for {course_code} sent to the Department Chair"
+        body = (
+            f"The grade appeal for {course_code} had no faculty decision in 14 "
+            "days and is now with the Department Chair."
+        )
+    elif event.name == "grade_appeals.correction_required":
+        title = f"Grade appeal approved for {course_code}: file a Correction of Entry"
+        body = (
+            f"The Department Chair approved a grade appeal for {course_code}. "
+            "Approval does not change the mark; file a Correction of Entry to "
+            "change it."
+        )
+    return title, body

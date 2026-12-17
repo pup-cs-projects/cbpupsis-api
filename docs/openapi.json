@@ -628,6 +628,33 @@
         }
       }
     },
+    "/api/v1/academic-calendar/terms": {
+      "get": {
+        "tags": [
+          "academic-calendar"
+        ],
+        "summary": "Read Current And Next Terms",
+        "description": "The current and next term's dates, periods, and holidays (US-ACAD-003).\n\nOpen to every signed-in role. Dates are Philippine dates; each end date is\ninclusive through 23:59:59 Asia/Manila, and `startsAt`/`endsAt` give the UTC\ninstants.",
+        "operationId": "get_academic_calendar_terms",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentCalendarRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/student/login": {
       "post": {
         "tags": [
@@ -2315,6 +2342,228 @@
         }
       }
     },
+    "/api/v1/student/grade-appeals": {
+      "post": {
+        "tags": [
+          "student-grade-appeals"
+        ],
+        "summary": "Create Grade Appeal",
+        "description": "File an appeal on the caller's own posted grade, with one evidence file.",
+        "operationId": "create_student_grade_appeal",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_student_grade_appeal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateGradeAppeal permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: no posted grade of the caller's, or another student's appeal."
+          },
+          "409": {
+            "description": "GRADE_APPEAL_ALREADY_OPEN with appealId of the open appeal."
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE: the file is over 5 MB."
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE: the content is not a PDF, JPEG, or PNG (the file name and declared type are ignored)."
+          },
+          "422": {
+            "description": "VALIDATION_ERROR: empty reason (field: reason)."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/student/grade-appeals/{appealId}": {
+      "get": {
+        "tags": [
+          "student-grade-appeals"
+        ],
+        "summary": "Get Grade Appeal",
+        "description": "Read one of the caller's own grade appeals.",
+        "operationId": "get_student_grade_appeal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Appealid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateGradeAppeal permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: no posted grade of the caller's, or another student's appeal."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/petitions": {
+      "get": {
+        "tags": [
+          "student-petitions"
+        ],
+        "summary": "List Petitions",
+        "description": "Every request the caller filed, from every form, newest first.",
+        "operationId": "list_student_petitions",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ADD_DROP, OVERLOAD, WAIVER, GRADE_APPEAL, or STANDING_APPEAL.",
+              "title": "Kind"
+            },
+            "description": "ADD_DROP, OVERLOAD, WAIVER, GRADE_APPEAL, or STANDING_APPEAL."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "SUBMITTED, PENDING_REVIEW, APPROVED, or REJECTED.",
+              "title": "Status"
+            },
+            "description": "SUBMITTED, PENDING_REVIEW, APPROVED, or REJECTED."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "1 to 50.",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "1 to 50."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetitionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: unknown kind or status, or limit outside 1 to 50. Returns field and, for kind and status, allowed."
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "ReadOwnPetition permission is required."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/student/enrollment/waiver": {
       "get": {
         "tags": [
@@ -2487,7 +2736,7 @@
             "description": "The term or a selected section is not available to the signed-in student's curriculum."
           },
           "409": {
-            "description": "The first failed enrollment check. Codes, in order: ENROLL_PERIOD_CLOSED, ENROLL_FINANCIAL_HOLD, ENROLL_HOLD_ACTIVE, ENROLL_STANDING_BLOCKED, ENROLL_UNIT_CEILING_EXCEEDED, ENROLL_OVERLOAD_CAP_EXCEEDED, ENROLL_SUMMER_SUBJECT_LIMIT, ENROLL_SCHEDULE_CONFLICT, ENROLL_PREREQUISITE_NOT_MET, ENROLL_THIRD_YEAR_GATE, ENROLL_PE_SEQUENCE, ENROLL_WAIVER_PENDING, ENROLL_ACADEMIC_DATA_UNAVAILABLE, ENROLL_DUPLICATE_COURSE, ENROLL_ASSESSMENT_UNAVAILABLE and ENROLL_SECTION_FULL. No enrollment or seat is written."
+            "description": "The first failed enrollment check. Codes, in order: ENROLL_PERIOD_CLOSED, ENROLL_FINANCIAL_HOLD, ENROLL_HOLD_ACTIVE, ENROLL_STANDING_BLOCKED, ENROLL_UNIT_CEILING_EXCEEDED, ENROLL_OVERLOAD_CAP_EXCEEDED, ENROLL_SUMMER_SUBJECT_LIMIT, ENROLL_SCHEDULE_CONFLICT, ENROLL_PREREQUISITE_NOT_MET, ENROLL_THIRD_YEAR_GATE, ENROLL_PE_SEQUENCE, ENROLL_WAIVER_PENDING, ENROLL_ACADEMIC_DATA_UNAVAILABLE, ENROLL_DUPLICATE_COURSE, ENROLL_TRANSFERRED_OUT, ENROLL_ASSESSMENT_UNAVAILABLE and ENROLL_SECTION_FULL. No enrollment or seat is written."
           },
           "422": {
             "description": "Validation Error",
@@ -3520,6 +3769,416 @@
         }
       }
     },
+    "/api/v1/student/records-requests": {
+      "get": {
+        "tags": [
+          "student-records-requests"
+        ],
+        "summary": "List Student Records Requests",
+        "description": "List records requests filed by the authenticated student.",
+        "operationId": "list_student_records_requests",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecordsRequestRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Student Records Requests"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live authenticated student session is required."
+          },
+          "403": {
+            "description": "CreateRecordsRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside caller ownership."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "student-records-requests"
+        ],
+        "summary": "Create Student Records Request",
+        "description": "File a transcript or honorable dismissal request (AC-FORM-005.1).",
+        "operationId": "create_student_records_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordsRequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live authenticated student session is required."
+          },
+          "403": {
+            "description": "CreateRecordsRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside caller ownership."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/student/records-requests/{requestId}": {
+      "get": {
+        "tags": [
+          "student-records-requests"
+        ],
+        "summary": "Get Student Records Request",
+        "description": "Read one records request owned by the authenticated student.",
+        "operationId": "get_student_records_request",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Requestid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live authenticated student session is required."
+          },
+          "403": {
+            "description": "CreateRecordsRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside caller ownership."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/records-requests/{requestId}/document": {
+      "get": {
+        "tags": [
+          "student-records-requests"
+        ],
+        "summary": "Download Student Records Document",
+        "description": "Download the issued transcript or honorable dismissal PDF (owner only).",
+        "operationId": "download_student_records_document",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Requestid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Issued official PDF document.",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "401": {
+            "description": "A live authenticated student session is required."
+          },
+          "403": {
+            "description": "CreateRecordsRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside caller ownership."
+          },
+          "409": {
+            "description": "RECORDS_DOCUMENT_NOT_ISSUED if not yet issued."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/records/verify/{code}": {
+      "get": {
+        "tags": [
+          "public-records"
+        ],
+        "summary": "Verify Public Record",
+        "description": "Verify an issued transcript or honorable dismissal without authentication.",
+        "operationId": "verify_public_record",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsVerificationRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown or invalid verification code."
+          },
+          "429": {
+            "description": "rate_limited: too many verification checks per IP."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/shift-requests": {
+      "get": {
+        "tags": [
+          "student-shift-requests"
+        ],
+        "summary": "List Own Shift Requests",
+        "description": "List shift requests filed by the signed-in student.",
+        "operationId": "list_student_shift_requests",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShiftRequestRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Student Shift Requests"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateShiftRequest permission is required."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "student-shift-requests"
+        ],
+        "summary": "Create Shift Request",
+        "description": "File a new shift request in PENDING_RELEASE.",
+        "operationId": "create_student_shift_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftRequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateShiftRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when the target program is unknown."
+          },
+          "409": {
+            "description": "SHIFT_HOLD_OPEN (with details.holds) or SHIFT_REQUEST_ALREADY_OPEN."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/student/shift-requests/{request_id}": {
+      "get": {
+        "tags": [
+          "student-shift-requests"
+        ],
+        "summary": "Get Own Shift Request",
+        "description": "Read one shift request owned by the signed-in student.",
+        "operationId": "get_student_shift_request",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateShiftRequest permission is required."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when the request does not exist or belongs to another student."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/student/schedule/cor": {
       "post": {
         "tags": [
@@ -4171,7 +4830,7 @@
           "faculty-sections"
         ],
         "summary": "List Sections",
-        "description": "List the sections assigned to you.",
+        "description": "List the sections assigned to you for one term (US-FAC-006).\n\nWithout `termId` the current term is used. Each row carries the course,\nweekly meetings, capacity, and `enrolledCount` (enrolled students only).",
         "operationId": "list_sections_api_v1_faculty_sections_get",
         "security": [
           {
@@ -4179,6 +4838,23 @@
           }
         ],
         "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
           {
             "name": "limit",
             "in": "query",
@@ -4209,10 +4885,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_CourseSectionRead_"
+                  "$ref": "#/components/schemas/Page_FacultySectionListItem_"
                 }
               }
             }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND for an unknown termId."
           },
           "422": {
             "description": "Validation Error",
@@ -5193,6 +5872,138 @@
         }
       }
     },
+    "/api/v1/faculty/grade-appeals": {
+      "get": {
+        "tags": [
+          "faculty-grade-appeals"
+        ],
+        "summary": "List Grade Appeals",
+        "description": "List appeals on sections the caller is the faculty of record for.",
+        "operationId": "list_faculty_grade_appeals",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE or missing DecideGradeAppeal."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faculty/grade-appeals/{appealId}": {
+      "patch": {
+        "tags": [
+          "faculty-grade-appeals"
+        ],
+        "summary": "Decide Grade Appeal",
+        "description": "Approve or reject a Pending Faculty appeal. Approval never changes the mark.",
+        "operationId": "decide_faculty_grade_appeal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Appealid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeAppealDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealDecisionRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE or missing DecideGradeAppeal."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: missing, or on a section the caller does not teach."
+          },
+          "409": {
+            "description": "REQUEST_ALREADY_DECIDED: decided or already escalated."
+          },
+          "422": {
+            "description": "DECISION_REMARKS_REQUIRED: rejection without remarks."
+          }
+        }
+      }
+    },
     "/api/v1/faculty/incompletes": {
       "get": {
         "tags": [
@@ -5942,6 +6753,782 @@
         }
       }
     },
+    "/api/v1/admin/reports/grade-distribution": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Get Grade Distribution Report",
+        "description": "Mark counts, mean, and pass rate per section of a course (AC-RPT-002.1).",
+        "operationId": "get_admin_grade_distribution_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "courseId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Courseid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeDistributionReportRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/grade-distribution/export": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Export Grade Distribution Report",
+        "description": "The grade distribution as a CSV or PDF file (AC-RPT-002.4).",
+        "operationId": "export_admin_grade_distribution_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "courseId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Courseid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/standing": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Get Standing Report",
+        "description": "Counts per standing tier by program and year level (AC-RPT-002.2).",
+        "operationId": "get_admin_standing_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "programCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Programcode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingReportRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/standing/export": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Export Standing Report",
+        "description": "The academic standing report as a CSV or PDF file (AC-RPT-002.4).",
+        "operationId": "export_admin_standing_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "programCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Programcode"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/retention": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Get Retention Report",
+        "description": "An entry-year cohort's enrollment per later term (AC-RPT-002.3).",
+        "operationId": "get_admin_retention_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entryYear",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entryyear"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionReportRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/retention/export": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Export Retention Report",
+        "description": "The retention report as a CSV or PDF file (AC-RPT-002.4).",
+        "operationId": "export_admin_retention_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entryYear",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entryyear"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/collections": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Get Collections Report",
+        "description": "Collections for a term by program, totals only (AC-RPT-003.1).",
+        "operationId": "get_admin_collections_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionsReportRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a malformed id, or fromTermId after toTermId."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: every role but Finance."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/collections/export": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Export Collections Report",
+        "description": "The collections report as a CSV or PDF file (AC-RPT-003.3).",
+        "operationId": "export_admin_collections_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a malformed id, or fromTermId after toTermId."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: every role but Finance."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/revenue": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Get Revenue Report",
+        "description": "Collected amounts per term, program, and fee type (AC-RPT-003.2).",
+        "operationId": "get_admin_revenue_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fromTermId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fromtermid"
+            }
+          },
+          {
+            "name": "toTermId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Totermid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueReportRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a malformed id, or fromTermId after toTermId."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: every role but Finance."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/revenue/export": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Export Revenue Report",
+        "description": "The revenue report as a CSV or PDF file (AC-RPT-003.3).",
+        "operationId": "export_admin_revenue_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fromTermId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fromtermid"
+            }
+          },
+          {
+            "name": "toTermId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Totermid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a malformed id, or fromTermId after toTermId."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: every role but Finance."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/overload-requests": {
       "get": {
         "tags": [
@@ -6411,6 +7998,199 @@
           },
           "422": {
             "description": "DECISION_REMARKS_REQUIRED when rejecting without remarks."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/academic-calendar/terms": {
+      "get": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "List Terms",
+        "description": "Every term's calendar, current first, then newest first. Any admin.",
+        "operationId": "list_admin_academic_calendar_terms",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "Create Term",
+        "description": "Save a new term's calendar. Dates are checked for order; one audit row.",
+        "operationId": "create_admin_academic_calendar_term",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermCalendarWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarRead"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the caller is not the Registrar."
+          },
+          "409": {
+            "description": "CALENDAR_PERIOD_CLOSED: a period that already ended would change. CALENDAR_TERM_ALREADY_EXISTS: the year and semester are taken."
+          },
+          "422": {
+            "description": "CALENDAR_DATES_OUT_OF_ORDER: `details.fields` names the two dates. VALIDATION_ERROR: a blank reason or a missing REGULAR period."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/academic-calendar/terms/{term_id}": {
+      "put": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "Update Term",
+        "description": "Replace a term's calendar. A period that already ended cannot change.",
+        "operationId": "update_admin_academic_calendar_term",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Term Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermCalendarWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the caller is not the Registrar."
+          },
+          "409": {
+            "description": "CALENDAR_PERIOD_CLOSED: a period that already ended would change. CALENDAR_TERM_ALREADY_EXISTS: the year and semester are taken."
+          },
+          "422": {
+            "description": "CALENDAR_DATES_OUT_OF_ORDER: `details.fields` names the two dates. VALIDATION_ERROR: a blank reason or a missing REGULAR period."
+          }
+        }
+      }
+    },
+    "/api/v1/admin/academic-calendar/terms/{term_id}/extensions": {
+      "post": {
+        "tags": [
+          "admin-academic-calendar"
+        ],
+        "summary": "Extend Period",
+        "description": "Move an open period's end, for example after a class suspension.\n\nThe new end applies at once; the reason is kept in the audit trail.",
+        "operationId": "extend_admin_academic_calendar_period",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "term_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Term Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodExtensionWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermCalendarRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the caller is not the Registrar."
+          },
+          "409": {
+            "description": "CALENDAR_PERIOD_CLOSED: a period that already ended would change. CALENDAR_TERM_ALREADY_EXISTS: the year and semester are taken."
+          },
+          "422": {
+            "description": "CALENDAR_DATES_OUT_OF_ORDER: `details.fields` names the two dates. VALIDATION_ERROR: a blank reason or a missing REGULAR period."
           }
         }
       }
@@ -8780,6 +10560,107 @@
         }
       }
     },
+    "/api/v1/admin/shift-requests": {
+      "get": {
+        "tags": [
+          "admin-shift-requests"
+        ],
+        "summary": "List Shift Requests",
+        "description": "List shift requests within the caller's role and department/college scope.",
+        "operationId": "list_admin_shift_requests",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShiftRequestRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Admin Shift Requests"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live MFA-verified Admin session is required."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE when ReadShiftRequest is missing."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/shift-requests/{request_id}": {
+      "patch": {
+        "tags": [
+          "admin-shift-requests"
+        ],
+        "summary": "Decide Shift Request",
+        "description": "Record a RELEASE, ACCEPT, APPLY, or REJECT decision on a shift request.",
+        "operationId": "decide_admin_shift_request",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftRequestDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live MFA-verified Admin session is required."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE when DecideShiftRequest is missing or the caller's role cannot perform that decision."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside the Dean's college scope."
+          },
+          "409": {
+            "description": "APPROVAL_OUT_OF_ORDER or REQUEST_ALREADY_DECIDED."
+          },
+          "422": {
+            "description": "DECISION_REMARKS_REQUIRED when rejecting without remarks."
+          }
+        }
+      }
+    },
     "/api/v1/admin/catalog/courses": {
       "get": {
         "tags": [
@@ -9493,6 +11374,138 @@
         }
       }
     },
+    "/api/v1/admin/grade-appeals": {
+      "get": {
+        "tags": [
+          "admin-grade-appeals"
+        ],
+        "summary": "List Grade Appeals",
+        "description": "Escalated appeals: Chair own department, Dean own college, Registrar all.",
+        "operationId": "list_admin_grade_appeals",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the position lacks access."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/grade-appeals/{appealId}": {
+      "patch": {
+        "tags": [
+          "admin-grade-appeals"
+        ],
+        "summary": "Decide Grade Appeal",
+        "description": "The Department Chair decides a Pending Chair appeal in their department.",
+        "operationId": "decide_admin_grade_appeal",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Appealid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradeAppealDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeAppealDecisionRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_SESSION_EXPIRED or AUTH_MFA_REQUIRED."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: the position lacks access."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: missing, not escalated, or outside the Chair's department."
+          },
+          "409": {
+            "description": "REQUEST_ALREADY_DECIDED."
+          },
+          "422": {
+            "description": "DECISION_REMARKS_REQUIRED: rejection without remarks."
+          }
+        }
+      }
+    },
     "/api/v1/admin/evaluation-results": {
       "get": {
         "tags": [
@@ -9594,6 +11607,107 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/records-requests": {
+      "get": {
+        "tags": [
+          "admin-records-requests"
+        ],
+        "summary": "List Admin Records Requests",
+        "description": "List records requests filtered by the caller's Admin data scope.",
+        "operationId": "list_admin_records_requests",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminRecordsRequestRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Admin Records Requests"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An MFA-completed Admin session is required."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE when lacking ReadRecordsRequest."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/records-requests/{requestId}": {
+      "patch": {
+        "tags": [
+          "admin-records-requests"
+        ],
+        "summary": "Decide Admin Records Request",
+        "description": "Issue (when cleared) or reject a records request (Registrar only).",
+        "operationId": "decide_admin_records_request",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Requestid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordsRequestDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecordsRequestRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An MFA-completed Admin session is required."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE when lacking IssueRecords."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND when missing or outside scope."
+          },
+          "409": {
+            "description": "RECORDS_CLEARANCE_INCOMPLETE (with details.holds[]) or REQUEST_ALREADY_DECIDED."
+          },
+          "422": {
+            "description": "DECISION_REMARKS_REQUIRED when rejecting without remarks."
           }
         }
       }
@@ -9907,6 +12021,18 @@
             ],
             "title": "Regular Enrollment End"
           },
+          "late_enrollment_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Enrollment Start"
+          },
           "late_enrollment_end": {
             "anyOf": [
               {
@@ -9942,6 +12068,18 @@
               }
             ],
             "title": "Grade Submission Deadline"
+          },
+          "final_exams_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Exams Start"
           }
         },
         "type": "object",
@@ -10676,6 +12814,146 @@
         ],
         "title": "AdminPosition",
         "description": "The data-reach position carried by the single Admin role."
+      },
+      "AdminRecordsRequestRead": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requestid"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TRANSCRIPT",
+              "HONORABLE_DISMISSAL"
+            ],
+            "title": "Type"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING_CLEARANCE",
+              "ISSUED",
+              "REJECTED"
+            ],
+            "title": "State"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "verificationCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verificationcode"
+          },
+          "issuedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuedat"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "studentNumber": {
+            "type": "string",
+            "title": "Studentnumber"
+          },
+          "studentName": {
+            "type": "string",
+            "title": "Studentname"
+          },
+          "programCode": {
+            "type": "string",
+            "title": "Programcode"
+          },
+          "department": {
+            "type": "string",
+            "title": "Department"
+          },
+          "college": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "College"
+          },
+          "decidedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedby"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "studentId",
+          "type",
+          "purpose",
+          "state",
+          "createdAt",
+          "studentNumber",
+          "studentName",
+          "programCode",
+          "department"
+        ],
+        "title": "AdminRecordsRequestRead",
+        "description": "Admin-facing records request with student scope fields."
       },
       "AdminSectionCreate": {
         "properties": {
@@ -11604,6 +13882,31 @@
         "title": "BackupRead",
         "description": "One backup in the Superadmin's list (AC-ADM-001.1)."
       },
+      "Body_create_student_grade_appeal": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          },
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectionId",
+          "file"
+        ],
+        "title": "Body_create_student_grade_appeal"
+      },
       "Body_file_faculty_grade_correction": {
         "properties": {
           "student_id": {
@@ -11663,6 +13966,18 @@
           "file"
         ],
         "title": "Body_upload_student_avatar"
+      },
+      "CalendarPeriod": {
+        "type": "string",
+        "enum": [
+          "EARLY",
+          "REGULAR",
+          "LATE",
+          "ADD_DROP",
+          "GRADE_SUBMISSION"
+        ],
+        "title": "CalendarPeriod",
+        "description": "Every period whose end an extension can move."
       },
       "CalendarTargetRead": {
         "properties": {
@@ -12449,6 +14764,181 @@
         "title": "Channel",
         "description": "Where a notification can be delivered.\n\nA ``StrEnum`` so it compares equal to the strings stored in preference rows\nand delivery receipts, without those columns needing a database enum that\nwould make adding a channel a migration."
       },
+      "CollectionFigures": {
+        "properties": {
+          "assessed": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Assessed",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "fheCovered": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Fhecovered",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "collected": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Collected",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "outstanding": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Outstanding",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "collectionRate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collectionrate",
+            "description": "Collected as a percent of what students owe (assessed minus FHE covered), two decimals; null when nothing is owed.",
+            "examples": [
+              "64.49"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "assessed",
+          "fheCovered",
+          "collected",
+          "outstanding",
+          "collectionRate"
+        ],
+        "title": "CollectionFigures",
+        "description": "Collection totals of a program, or of the whole term (AC-RPT-003.1)."
+      },
+      "CollectionProgramRow": {
+        "properties": {
+          "assessed": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Assessed",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "fheCovered": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Fhecovered",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "collected": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Collected",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "outstanding": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Outstanding",
+            "examples": [
+              "3450.00"
+            ]
+          },
+          "collectionRate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collectionrate",
+            "description": "Collected as a percent of what students owe (assessed minus FHE covered), two decimals; null when nothing is owed.",
+            "examples": [
+              "64.49"
+            ]
+          },
+          "programId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Programid"
+          },
+          "programCode": {
+            "type": "string",
+            "title": "Programcode"
+          },
+          "programName": {
+            "type": "string",
+            "title": "Programname"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assessed",
+          "fheCovered",
+          "collected",
+          "outstanding",
+          "collectionRate",
+          "programId",
+          "programCode",
+          "programName"
+        ],
+        "title": "CollectionProgramRow",
+        "description": "One program's collection totals. No student identity."
+      },
+      "CollectionsReportRead": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "academicYear": {
+            "type": "string",
+            "title": "Academicyear"
+          },
+          "semester": {
+            "type": "string",
+            "title": "Semester"
+          },
+          "programs": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionProgramRow"
+            },
+            "type": "array",
+            "title": "Programs"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/CollectionFigures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "academicYear",
+          "semester",
+          "programs",
+          "overall"
+        ],
+        "title": "CollectionsReportRead",
+        "description": "Collections for one term, by program (AC-RPT-003.1). Totals only."
+      },
       "ConnectionRead": {
         "properties": {
           "enabled": {
@@ -12839,36 +15329,6 @@
         ],
         "title": "CorrectionRead"
       },
-      "CourseSectionRead": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "section_name": {
-            "type": "string",
-            "title": "Section Name"
-          },
-          "capacity": {
-            "type": "integer",
-            "title": "Capacity"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "section_name",
-          "capacity",
-          "status"
-        ],
-        "title": "CourseSectionRead",
-        "description": "One course section assigned to the caller."
-      },
       "CourseSectionRosterRead": {
         "properties": {
           "id": {
@@ -13045,6 +15505,37 @@
           "reason": "Medical absence during finals week with supporting records.",
           "term": "2025-2026-First Semester"
         }
+      },
+      "CurrentCalendarRead": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TermCalendarRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TermCalendarRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "current",
+          "next"
+        ],
+        "title": "CurrentCalendarRead",
+        "description": "The current and next term for any signed-in user."
       },
       "CurrentEnrollmentRead": {
         "properties": {
@@ -13669,7 +16160,7 @@
             "title": "Holds"
           },
           "academicPeriod": {
-            "$ref": "#/components/schemas/EnrollmentPeriodRead"
+            "$ref": "#/components/schemas/cbpupsis_shared__domains__enrollment__schemas__EnrollmentPeriodRead"
           },
           "currentEnrollment": {
             "anyOf": [
@@ -13685,7 +16176,7 @@
           "addDropPeriod": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/EnrollmentPeriodRead"
+                "$ref": "#/components/schemas/cbpupsis_shared__domains__enrollment__schemas__EnrollmentPeriodRead"
               },
               {
                 "type": "null"
@@ -13736,30 +16227,40 @@
         ],
         "title": "EnrollmentEligibilityReason"
       },
-      "EnrollmentPeriodRead": {
+      "EnrollmentPeriodInput": {
         "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EnrollmentPeriodType"
+          },
           "start": {
             "type": "string",
-            "format": "date-time",
+            "format": "date",
             "title": "Start"
           },
           "end": {
             "type": "string",
-            "format": "date-time",
+            "format": "date",
             "title": "End"
-          },
-          "isOpen": {
-            "type": "boolean",
-            "title": "Isopen"
           }
         },
         "type": "object",
         "required": [
+          "type",
           "start",
-          "end",
-          "isOpen"
+          "end"
         ],
-        "title": "EnrollmentPeriodRead"
+        "title": "EnrollmentPeriodInput",
+        "description": "One enrollment period; both dates are inclusive."
+      },
+      "EnrollmentPeriodType": {
+        "type": "string",
+        "enum": [
+          "EARLY",
+          "REGULAR",
+          "LATE"
+        ],
+        "title": "EnrollmentPeriodType",
+        "description": "The three enrollment periods, in the order they must run."
       },
       "EnrollmentReportRead": {
         "properties": {
@@ -14516,6 +17017,117 @@
         "title": "FacultyProfileRead",
         "description": "Faculty profile response with per-field editability flags."
       },
+      "FacultySectionListItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "courseCode": {
+            "type": "string",
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "type": "string",
+            "title": "Coursetitle"
+          },
+          "sectionName": {
+            "type": "string",
+            "title": "Sectionname"
+          },
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "meetings": {
+            "items": {
+              "$ref": "#/components/schemas/FacultySectionMeetingRead"
+            },
+            "type": "array",
+            "title": "Meetings"
+          },
+          "capacity": {
+            "type": "integer",
+            "title": "Capacity"
+          },
+          "enrolledCount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Enrolledcount",
+            "description": "Students enrolled in the section; dropped and withdrawn excluded."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "section_name": {
+            "type": "string",
+            "title": "Section Name",
+            "description": "Deprecated: same as sectionName, kept for older clients.",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "courseCode",
+          "courseTitle",
+          "sectionName",
+          "termId",
+          "capacity",
+          "enrolledCount",
+          "status",
+          "section_name"
+        ],
+        "title": "FacultySectionListItem",
+        "description": "One row of the faculty home page section list (US-FAC-006)."
+      },
+      "FacultySectionMeetingRead": {
+        "properties": {
+          "day": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "description": "Meeting day; Monday=0 and Sunday=6."
+          },
+          "start": {
+            "type": "string",
+            "format": "time",
+            "title": "Start",
+            "description": "Meeting start time in Asia/Manila."
+          },
+          "end": {
+            "type": "string",
+            "format": "time",
+            "title": "End",
+            "description": "Meeting end time in Asia/Manila."
+          },
+          "room": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room",
+            "description": "Assigned room, or null when unassigned."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "start",
+          "end",
+          "room"
+        ],
+        "title": "FacultySectionMeetingRead",
+        "description": "One weekly meeting of a section on the faculty home page."
+      },
       "FacultySessionRead": {
         "properties": {
           "id": {
@@ -15003,6 +17615,608 @@
         "title": "ForgotPasswordResponse",
         "description": "Uniform response for a password-reset request."
       },
+      "GradeAppealDecision": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ],
+            "title": "Decision"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "GradeAppealDecision",
+        "description": "``APPROVE`` or ``REJECT``. A rejection needs nonblank remarks."
+      },
+      "GradeAppealDecisionRead": {
+        "properties": {
+          "appealId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Appealid"
+          },
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "academicTermId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Academictermid"
+          },
+          "courseCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursetitle"
+          },
+          "sectionName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectionname"
+          },
+          "postedMark": {
+            "type": "string",
+            "title": "Postedmark"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_FACULTY",
+              "PENDING_CHAIR",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Status"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "escalatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalatedat"
+          },
+          "filedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Filedat"
+          },
+          "evidenceContentType": {
+            "type": "string",
+            "title": "Evidencecontenttype"
+          },
+          "evidenceSize": {
+            "type": "integer",
+            "title": "Evidencesize"
+          },
+          "correctionOfEntryRequired": {
+            "type": "boolean",
+            "title": "Correctionofentryrequired",
+            "default": false
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "studentNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentnumber"
+          },
+          "studentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentname"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "college": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "College"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "appealId",
+          "sectionId",
+          "postedMark",
+          "reason",
+          "status",
+          "filedAt",
+          "evidenceContentType",
+          "evidenceSize",
+          "studentId"
+        ],
+        "title": "GradeAppealDecisionRead",
+        "description": "The decided appeal plus what the decider must do next, if anything."
+      },
+      "GradeAppealPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GradeAppealReviewRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "GradeAppealPage"
+      },
+      "GradeAppealRead": {
+        "properties": {
+          "appealId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Appealid"
+          },
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "academicTermId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Academictermid"
+          },
+          "courseCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursetitle"
+          },
+          "sectionName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectionname"
+          },
+          "postedMark": {
+            "type": "string",
+            "title": "Postedmark"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_FACULTY",
+              "PENDING_CHAIR",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Status"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "escalatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalatedat"
+          },
+          "filedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Filedat"
+          },
+          "evidenceContentType": {
+            "type": "string",
+            "title": "Evidencecontenttype"
+          },
+          "evidenceSize": {
+            "type": "integer",
+            "title": "Evidencesize"
+          },
+          "correctionOfEntryRequired": {
+            "type": "boolean",
+            "title": "Correctionofentryrequired",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "appealId",
+          "sectionId",
+          "postedMark",
+          "reason",
+          "status",
+          "filedAt",
+          "evidenceContentType",
+          "evidenceSize"
+        ],
+        "title": "GradeAppealRead",
+        "description": "One appeal as its student sees it. No reviewer name or id."
+      },
+      "GradeAppealReviewRead": {
+        "properties": {
+          "appealId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Appealid"
+          },
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "academicTermId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Academictermid"
+          },
+          "courseCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coursetitle"
+          },
+          "sectionName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sectionname"
+          },
+          "postedMark": {
+            "type": "string",
+            "title": "Postedmark"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_FACULTY",
+              "PENDING_CHAIR",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Status"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "escalatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalatedat"
+          },
+          "filedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Filedat"
+          },
+          "evidenceContentType": {
+            "type": "string",
+            "title": "Evidencecontenttype"
+          },
+          "evidenceSize": {
+            "type": "integer",
+            "title": "Evidencesize"
+          },
+          "correctionOfEntryRequired": {
+            "type": "boolean",
+            "title": "Correctionofentryrequired",
+            "default": false
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "studentNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentnumber"
+          },
+          "studentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentname"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "college": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "College"
+          }
+        },
+        "type": "object",
+        "required": [
+          "appealId",
+          "sectionId",
+          "postedMark",
+          "reason",
+          "status",
+          "filedAt",
+          "evidenceContentType",
+          "evidenceSize",
+          "studentId"
+        ],
+        "title": "GradeAppealReviewRead",
+        "description": "One appeal as its faculty member or an in-scope admin sees it."
+      },
       "GradeCourse": {
         "properties": {
           "course_id": {
@@ -15143,6 +18357,140 @@
         ],
         "title": "GradeDeadlineRead",
         "description": "Grade submission deadline and whether it has passed."
+      },
+      "GradeDistributionReportRead": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "courseId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Courseid"
+          },
+          "courseCode": {
+            "type": "string",
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "type": "string",
+            "title": "Coursetitle"
+          },
+          "marks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Marks"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/GradeDistributionSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "courseId",
+          "courseCode",
+          "courseTitle",
+          "marks",
+          "sections"
+        ],
+        "title": "GradeDistributionReportRead",
+        "description": "Grade distribution of one course in one term, per section (AC-RPT-002.1)."
+      },
+      "GradeDistributionSection": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "sectionName": {
+            "type": "string",
+            "title": "Sectionname"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count",
+            "description": "Students with a finalized mark; null when suppressed."
+          },
+          "suppressed": {
+            "type": "boolean",
+            "title": "Suppressed",
+            "description": "True when the section has fewer than 5 students (\"fewer than 5\")."
+          },
+          "counts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counts",
+            "description": "Students per mark (1.00 to 5.00, INC, W, PASS, FAIL)."
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean",
+            "description": "Mean of the numeric marks (1.00 to 5.00), two decimals.",
+            "examples": [
+              "2.55"
+            ]
+          },
+          "passRate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passrate",
+            "description": "Percent of graded students who passed (1.00 to 3.00 or PASS); INC and W count in the denominator. Two decimals.",
+            "examples": [
+              "57.14"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectionId",
+          "sectionName",
+          "count",
+          "suppressed",
+          "counts",
+          "mean",
+          "passRate"
+        ],
+        "title": "GradeDistributionSection",
+        "description": "One section's mark counts. Groups under 5 students show no numbers."
       },
       "GradeDraftItemInput": {
         "properties": {
@@ -15632,6 +18980,72 @@
         ],
         "title": "HoldRead",
         "description": "A student administrative or financial hold."
+      },
+      "HolidayInput": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "start"
+        ],
+        "title": "HolidayInput",
+        "description": "One holiday; ``end`` is null for a single day."
+      },
+      "HolidayRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "start",
+          "end"
+        ],
+        "title": "HolidayRead"
       },
       "IncompleteCompletionDecisionRequest": {
         "properties": {
@@ -16885,11 +20299,11 @@
         ],
         "title": "Page[CatalogCourseRead]"
       },
-      "Page_CourseSectionRead_": {
+      "Page_FacultySectionListItem_": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/CourseSectionRead"
+              "$ref": "#/components/schemas/FacultySectionListItem"
             },
             "type": "array",
             "title": "Items"
@@ -16914,7 +20328,7 @@
           "limit",
           "offset"
         ],
-        "title": "Page[CourseSectionRead]"
+        "title": "Page[FacultySectionListItem]"
       },
       "Page_GroupRead_": {
         "properties": {
@@ -17402,6 +20816,32 @@
         ],
         "title": "PaymentRead"
       },
+      "PeriodExtensionWrite": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/CalendarPeriod"
+          },
+          "newEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Newend"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason",
+            "description": "Why the period is extended. Must not be blank."
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "newEnd",
+          "reason"
+        ],
+        "title": "PeriodExtensionWrite",
+        "description": "Move an open period's end date, for example after a typhoon suspension."
+      },
       "PermissionCreate": {
         "properties": {
           "action": {
@@ -17476,6 +20916,107 @@
         ],
         "title": "PermissionRead",
         "description": "Permission as returned by the API."
+      },
+      "PetitionItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "filedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Filedat"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "filedAt",
+          "status"
+        ],
+        "title": "PetitionItem",
+        "description": "One filed request. No reviewer name or id, by design (AC-FORM-003.3)."
+      },
+      "PetitionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PetitionItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "PetitionPage"
       },
       "PolicyCreate": {
         "properties": {
@@ -17669,6 +21210,189 @@
           "full_name"
         ],
         "title": "RecordIdentity"
+      },
+      "RecordsRequestCreate": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "TRANSCRIPT",
+              "HONORABLE_DISMISSAL"
+            ],
+            "title": "Type"
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Purpose"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "purpose"
+        ],
+        "title": "RecordsRequestCreate",
+        "description": "Payload to file a student transcript or honorable dismissal request."
+      },
+      "RecordsRequestDecision": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "ISSUE",
+              "REJECT"
+            ],
+            "title": "Decision"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "RecordsRequestDecision",
+        "description": "Registrar decision payload for issuing or rejecting a records request."
+      },
+      "RecordsRequestRead": {
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requestid"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TRANSCRIPT",
+              "HONORABLE_DISMISSAL"
+            ],
+            "title": "Type"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING_CLEARANCE",
+              "ISSUED",
+              "REJECTED"
+            ],
+            "title": "State"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "verificationCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verificationcode"
+          },
+          "issuedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuedat"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requestId",
+          "studentId",
+          "type",
+          "purpose",
+          "state",
+          "createdAt"
+        ],
+        "title": "RecordsRequestRead",
+        "description": "Student-facing records request representation."
+      },
+      "RecordsVerificationRead": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "TRANSCRIPT",
+              "HONORABLE_DISMISSAL"
+            ],
+            "title": "Type"
+          },
+          "studentName": {
+            "type": "string",
+            "title": "Studentname"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issuedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "studentName",
+          "issuedAt"
+        ],
+        "title": "RecordsVerificationRead",
+        "description": "Public verification: only document type, student name, and issue date."
       },
       "RefreshRequest": {
         "properties": {
@@ -17925,6 +21649,221 @@
         ],
         "title": "RestoreStatusRead",
         "description": "A backup's restore request and its progress (AC-ADM-001.6)."
+      },
+      "RetentionReportRead": {
+        "properties": {
+          "entryYear": {
+            "type": "integer",
+            "title": "Entryyear"
+          },
+          "cohortSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cohortsize"
+          },
+          "suppressed": {
+            "type": "boolean",
+            "title": "Suppressed"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionTermRow"
+            },
+            "type": "array",
+            "title": "Terms"
+          },
+          "shifted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shifted"
+          },
+          "dropped": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropped"
+          },
+          "graduated": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graduated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entryYear",
+          "cohortSize",
+          "suppressed",
+          "terms",
+          "shifted",
+          "dropped",
+          "graduated"
+        ],
+        "title": "RetentionReportRead",
+        "description": "Retention of an entry-year cohort (AC-RPT-002.3)."
+      },
+      "RetentionTermRow": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "academicYear": {
+            "type": "string",
+            "title": "Academicyear"
+          },
+          "semester": {
+            "type": "string",
+            "title": "Semester"
+          },
+          "enrolled": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrolled",
+            "description": "Null when the cohort is suppressed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "academicYear",
+          "semester",
+          "enrolled"
+        ],
+        "title": "RetentionTermRow",
+        "description": "How many of the cohort are enrolled in one term."
+      },
+      "RevenueReportRead": {
+        "properties": {
+          "fromTermId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Fromtermid"
+          },
+          "toTermId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Totermid"
+          },
+          "feeTypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Feetypes"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RevenueRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "collected": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Collected",
+            "examples": [
+              "3450.00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "fromTermId",
+          "toTermId",
+          "feeTypes",
+          "rows",
+          "collected"
+        ],
+        "title": "RevenueReportRead",
+        "description": "Collected amounts per term, program, and fee type over a term range."
+      },
+      "RevenueRow": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "academicYear": {
+            "type": "string",
+            "title": "Academicyear"
+          },
+          "semester": {
+            "type": "string",
+            "title": "Semester"
+          },
+          "programId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Programid"
+          },
+          "programCode": {
+            "type": "string",
+            "title": "Programcode"
+          },
+          "programName": {
+            "type": "string",
+            "title": "Programname"
+          },
+          "feeType": {
+            "type": "string",
+            "title": "Feetype",
+            "description": "TUITION, REGISTRATION, LAB, MISC, LATE_PENALTY, or OTHER."
+          },
+          "collected": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Collected",
+            "examples": [
+              "3450.00"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "academicYear",
+          "semester",
+          "programId",
+          "programCode",
+          "programName",
+          "feeType",
+          "collected"
+        ],
+        "title": "RevenueRow",
+        "description": "Collected amount for one term, program, and fee type (AC-RPT-003.2)."
       },
       "RosterEntryRead": {
         "properties": {
@@ -18773,6 +22712,437 @@
         "title": "SectionMeetingRead",
         "description": "Weekly meeting slot returned by admin section endpoints."
       },
+      "ShiftRequestCreate": {
+        "properties": {
+          "targetProgramCode": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Targetprogramcode"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "targetProgramCode",
+          "reason"
+        ],
+        "title": "ShiftRequestCreate",
+        "description": "Payload to file a program shift request."
+      },
+      "ShiftRequestDecision": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "RELEASE",
+              "ACCEPT",
+              "APPLY",
+              "REJECT"
+            ],
+            "title": "Decision"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "ShiftRequestDecision",
+        "description": "Payload to record a release, acceptance, application, or rejection."
+      },
+      "ShiftRequestRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Requestid"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Studentid"
+          },
+          "studentNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentnumber"
+          },
+          "studentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studentname"
+          },
+          "currentProgramId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Currentprogramid"
+          },
+          "currentProgramCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentprogramcode"
+          },
+          "currentProgramName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentprogramname"
+          },
+          "currentDepartment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentdepartment"
+          },
+          "currentCollege": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentcollege"
+          },
+          "targetProgramId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Targetprogramid"
+          },
+          "targetProgramCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetprogramcode"
+          },
+          "targetProgramName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetprogramname"
+          },
+          "targetDepartment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetdepartment"
+          },
+          "targetCollege": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetcollege"
+          },
+          "previousCurriculumId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previouscurriculumid"
+          },
+          "targetCurriculumId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetcurriculumid"
+          },
+          "effectiveTermId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effectivetermid"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "releasedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Releasedby"
+          },
+          "releasedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Releasedat"
+          },
+          "releaseRemarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Releaseremarks"
+          },
+          "acceptedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptedby"
+          },
+          "acceptedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptedat"
+          },
+          "acceptanceRemarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptanceremarks"
+          },
+          "appliedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appliedby"
+          },
+          "appliedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appliedat"
+          },
+          "applyRemarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applyremarks"
+          },
+          "rejectedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectedby"
+          },
+          "rejectedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectedat"
+          },
+          "rejectedStep": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectedstep"
+          },
+          "rejectionRemarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejectionremarks"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "requestId",
+          "studentId",
+          "currentProgramId",
+          "targetProgramId",
+          "reason",
+          "state",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "ShiftRequestRead",
+        "description": "Canonical representation of a student shift request."
+      },
       "SignInAttemptRead": {
         "properties": {
           "id": {
@@ -19082,6 +23452,107 @@
         ],
         "title": "StandingRead",
         "description": "Stored academic standing response returned to the signed-in student."
+      },
+      "StandingReportRead": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "programCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Programcode"
+          },
+          "tiers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tiers"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StandingReportRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "programCode",
+          "tiers",
+          "rows"
+        ],
+        "title": "StandingReportRead",
+        "description": "Stored academic standing counts for a term, in the caller's scope."
+      },
+      "StandingReportRow": {
+        "properties": {
+          "programCode": {
+            "type": "string",
+            "title": "Programcode"
+          },
+          "programName": {
+            "type": "string",
+            "title": "Programname"
+          },
+          "yearLevel": {
+            "type": "integer",
+            "title": "Yearlevel"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count",
+            "description": "Students in the group; null if suppressed."
+          },
+          "suppressed": {
+            "type": "boolean",
+            "title": "Suppressed"
+          },
+          "tiers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiers",
+            "description": "Students per tier: GOOD_STANDING, WARNING_L1, WARNING_L2, PROBATION, COLLEGE_DROPPING, UNIVERSITY_DISMISSAL. Null when suppressed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "programCode",
+          "programName",
+          "yearLevel",
+          "count",
+          "suppressed",
+          "tiers"
+        ],
+        "title": "StandingReportRow",
+        "description": "Standing tier counts for one program and year level (AC-RPT-002.2)."
       },
       "StudentDashboardData": {
         "properties": {
@@ -19737,6 +24208,233 @@
           "refresh_token"
         ],
         "title": "SuperadminTokenPair"
+      },
+      "TermCalendarList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TermCalendarRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "TermCalendarList"
+      },
+      "TermCalendarRead": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "academicYear": {
+            "type": "string",
+            "title": "Academicyear"
+          },
+          "semester": {
+            "type": "string",
+            "title": "Semester"
+          },
+          "isCurrent": {
+            "type": "boolean",
+            "title": "Iscurrent"
+          },
+          "termStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Termstart"
+          },
+          "termEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Termend"
+          },
+          "finalExamsStart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finalexamsstart"
+          },
+          "enrollmentPeriods": {
+            "items": {
+              "$ref": "#/components/schemas/cbpupsis_shared__domains__academic_calendar__schemas__EnrollmentPeriodRead"
+            },
+            "type": "array",
+            "title": "Enrollmentperiods"
+          },
+          "addDropDeadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adddropdeadline"
+          },
+          "addDropDeadlineAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adddropdeadlineat"
+          },
+          "gradeSubmissionDeadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradesubmissiondeadline"
+          },
+          "gradeSubmissionDeadlineAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradesubmissiondeadlineat"
+          },
+          "holidays": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayRead"
+            },
+            "type": "array",
+            "title": "Holidays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "academicYear",
+          "semester",
+          "isCurrent",
+          "termStart",
+          "termEnd",
+          "finalExamsStart",
+          "enrollmentPeriods",
+          "addDropDeadline",
+          "addDropDeadlineAt",
+          "gradeSubmissionDeadline",
+          "gradeSubmissionDeadlineAt"
+        ],
+        "title": "TermCalendarRead",
+        "description": "One term's calendar, as every reader and the Registrar see it."
+      },
+      "TermCalendarWrite": {
+        "properties": {
+          "academicYear": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Academicyear",
+            "examples": [
+              "2026-2027"
+            ]
+          },
+          "semester": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Semester",
+            "examples": [
+              "FIRST"
+            ]
+          },
+          "isCurrent": {
+            "type": "boolean",
+            "title": "Iscurrent",
+            "description": "Mark this the current term; every other term is unmarked.",
+            "default": false
+          },
+          "termStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Termstart"
+          },
+          "termEnd": {
+            "type": "string",
+            "format": "date",
+            "title": "Termend"
+          },
+          "finalExamsStart": {
+            "type": "string",
+            "format": "date",
+            "title": "Finalexamsstart"
+          },
+          "enrollmentPeriods": {
+            "items": {
+              "$ref": "#/components/schemas/EnrollmentPeriodInput"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Enrollmentperiods",
+            "description": "REGULAR is required; EARLY and LATE are optional."
+          },
+          "addDropDeadline": {
+            "type": "string",
+            "format": "date",
+            "title": "Adddropdeadline"
+          },
+          "gradeSubmissionDeadline": {
+            "type": "string",
+            "format": "date",
+            "title": "Gradesubmissiondeadline"
+          },
+          "holidays": {
+            "items": {
+              "$ref": "#/components/schemas/HolidayInput"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Holidays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "academicYear",
+          "semester",
+          "termStart",
+          "termEnd",
+          "finalExamsStart",
+          "enrollmentPeriods",
+          "addDropDeadline",
+          "gradeSubmissionDeadline"
+        ],
+        "title": "TermCalendarWrite",
+        "description": "A whole term calendar, sent on create (POST) and on edit (PUT)."
       },
       "TermRead": {
         "properties": {
@@ -20846,6 +25544,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Createdat"
+          },
+          "decidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decidedat"
           }
         },
         "additionalProperties": false,
@@ -21003,6 +25713,72 @@
         ],
         "title": "ProfileFieldEntry",
         "description": "One profile field with its value and self-service editability flag."
+      },
+      "cbpupsis_shared__domains__academic_calendar__schemas__EnrollmentPeriodRead": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EnrollmentPeriodType"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startsat"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Endsat"
+          },
+          "isOpen": {
+            "type": "boolean",
+            "title": "Isopen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "start",
+          "end",
+          "startsAt",
+          "endsAt",
+          "isOpen"
+        ],
+        "title": "EnrollmentPeriodRead"
+      },
+      "cbpupsis_shared__domains__enrollment__schemas__EnrollmentPeriodRead": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "isOpen": {
+            "type": "boolean",
+            "title": "Isopen"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "isOpen"
+        ],
+        "title": "EnrollmentPeriodRead"
       }
     },
     "securitySchemes": {

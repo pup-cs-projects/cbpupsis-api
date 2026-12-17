@@ -181,6 +181,23 @@ async def refresh_current_subsidy(
     stored = await read_stored_assessment(db, profile.user_id, term_id)
     if stored is None or stored.inputs.program_id != profile.program_id:
         return None
+    reconciled = reconcile_with_profile(stored, profile)
+    if reconciled is not stored:
+        prior_subsidy = row.fhe_subsidy_amount
+        stored = reconciled
+        await repository.store_assessment(db, stored, row.due_date)
+        stage_subsidy_audit(db, stored, prior_subsidy, account_id=row.id)
+    return stored
+
+
+def reconcile_with_profile(
+    stored: StoredAssessment, profile: StudentProfileRead
+) -> StoredAssessment:
+    """Reprice with the profile's current FHE decision; ``stored`` if unchanged.
+
+    Pure: the locked refresh above stages the result, and the dashboard's
+    read-only projection only reads it.
+    """
     inputs = stored.inputs.model_copy(
         update={
             "fhe_qualified": profile.fhe_qualified,
@@ -188,18 +205,18 @@ async def refresh_current_subsidy(
             "fhe_forfeiture_reason": profile.fhe_forfeiture_reason,
         }
     )
-    if inputs != stored.inputs:
-        prior_subsidy = row.fhe_subsidy_amount
-        stored = StoredAssessment(
-            inputs=inputs, assessment=calculate_assessment(inputs)
-        )
-        await repository.store_assessment(db, stored, row.due_date)
-        stage_subsidy_audit(db, stored, prior_subsidy, account_id=row.id)
-    return stored
+    if inputs == stored.inputs:
+        return stored
+    return StoredAssessment(inputs=inputs, assessment=calculate_assessment(inputs))
 
 
 async def read_stored_assessment(db, student_id, term_id) -> StoredAssessment | None:
     account = await repository.get_student_billing_account(db, student_id, term_id)
+    return parse_stored_assessment(account, student_id, term_id)
+
+
+def parse_stored_assessment(account, student_id, term_id) -> StoredAssessment | None:
+    """Validate an account's snapshot against its own totals, without a query."""
     if account is None or account.assessment_snapshot is None:
         return None
     try:

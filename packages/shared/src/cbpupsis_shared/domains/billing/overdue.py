@@ -27,16 +27,31 @@ def account_balance(row) -> Decimal:
     )
 
 
+def late_penalty_due(row, now: datetime, *, gross: Decimal, subsidy: Decimal) -> bool:
+    """Whether overdue processing at ``now`` adds the fine; pure, no writes.
+
+    ``gross`` and ``subsidy`` are passed so a read-only caller can ask with a
+    reconciled subsidy it has not written. Raises when the fine would overflow
+    the account, exactly as staging it would.
+    """
+    if now.astimezone(MANILA).date() <= row.due_date:
+        return False
+    principal_due = gross - subsidy - row.amount_paid
+    if principal_due <= 0 or row.late_penalty_applied_at is not None:
+        return False
+    if gross - subsidy + LATE_PAYMENT_FINE > MAX_ACCOUNT_AMOUNT:
+        raise BillingAccountUnavailableError
+    return True
+
+
 async def stage_overdue(db, row, *, as_of: datetime | None = None) -> None:
     """Caller owns the account lock and commit; no independent transaction here."""
     now = as_of or datetime.now(UTC)
     if now.astimezone(MANILA).date() <= row.due_date:
         return
-    principal_due = row.gross_amount - row.fhe_subsidy_amount - row.amount_paid
-    if principal_due > 0 and row.late_penalty_applied_at is None:
-        net_due = row.gross_amount - row.fhe_subsidy_amount + LATE_PAYMENT_FINE
-        if net_due > MAX_ACCOUNT_AMOUNT:
-            raise BillingAccountUnavailableError
+    if late_penalty_due(
+        row, now, gross=row.gross_amount, subsidy=row.fhe_subsidy_amount
+    ):
         row.late_penalty_amount = LATE_PAYMENT_FINE
         row.late_penalty_applied_at = now
         audit.stage(

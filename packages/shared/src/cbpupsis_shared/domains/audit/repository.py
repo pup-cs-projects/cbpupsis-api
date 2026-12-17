@@ -11,10 +11,11 @@ Transactions belong to the service, as everywhere else in this codebase.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, Row, Select, func, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_database.models.audit import AuditEntry, AuthAuditLog
@@ -181,41 +182,80 @@ async def list_sign_in_attempts(
     return list(result.scalars().all()), total or 0
 
 
+def _newest_of_either(
+    columns: tuple[Any, ...],
+    time_column: Any,
+    first: ColumnElement[bool],
+    second: ColumnElement[bool],
+    limit: int,
+) -> Select[Any]:
+    """Merge the newest ``limit`` rows of two predicates in one statement.
+
+    ``WHERE a OR b ORDER BY t DESC LIMIT n`` makes the planner read every row
+    matching either side and sort them (or, with no usable index, scan the
+    whole table, which is what the dashboard load test caught on
+    ``auth_audit_logs``). Two branches that each walk their own
+    ``(key, time)`` index and stop after ``n`` rows read at most ``2n`` rows
+    however long the history grows. A row matching both sides comes back
+    twice; callers drop the repeat by id.
+    """
+    branches = [
+        select(*columns).where(cond).order_by(time_column.desc()).limit(limit)
+        for cond in (first, second)
+    ]
+    merged = union_all(*(select(b.subquery()) for b in branches)).subquery()
+    return select(merged).order_by(merged.c[time_column.key].desc())
+
+
+def _first_per_id(rows: Sequence[Row[Any]], limit: int) -> list[Row[Any]]:
+    seen: set[uuid.UUID] = set()
+    unique: list[Row[Any]] = []
+    for row in rows:
+        if row.id in seen:
+            continue
+        seen.add(row.id)
+        unique.append(row)
+    return unique[:limit]
+
+
 async def list_student_auth_events(
     db: AsyncSession,
     *,
     user_id: uuid.UUID,
     student_number: str,
     limit: int = 10,
-) -> list[AuthAuditLog]:
-    """Return recent sign-in attempts for a student.
+) -> list[Row[Any]]:
+    """Return a student's newest sign-in attempts: only the columns shown.
+
+    Uses ``ix_auth_audit_logs_user_created`` and
+    ``ix_auth_audit_logs_attempted_created`` (s6_dashboard_activity_idx).
 
     SQL::
 
-        SELECT auth_audit_logs.id, auth_audit_logs.user_id,
-               auth_audit_logs.attempted_id, auth_audit_logs.ip_address,
-               auth_audit_logs.user_agent, auth_audit_logs.success,
-               auth_audit_logs.failure_reason, auth_audit_logs.is_suspicious,
-               auth_audit_logs.mfa_used, auth_audit_logs.created_at
-        FROM auth_audit_logs
-        WHERE auth_audit_logs.user_id = :user_id
-           OR auth_audit_logs.attempted_id = :student_number
-        ORDER BY auth_audit_logs.created_at DESC
-        LIMIT :limit
+        SELECT u.id, u.success, u.failure_reason, u.created_at FROM (
+            (SELECT id, success, failure_reason, created_at
+             FROM auth_audit_logs WHERE user_id = :user_id
+             ORDER BY created_at DESC LIMIT :limit)
+            UNION ALL
+            (SELECT id, success, failure_reason, created_at
+             FROM auth_audit_logs WHERE attempted_id = :student_number
+             ORDER BY created_at DESC LIMIT :limit)
+        ) AS u
+        ORDER BY u.created_at DESC
     """
-    stmt = (
-        select(AuthAuditLog)
-        .where(
-            or_(
-                AuthAuditLog.user_id == user_id,
-                AuthAuditLog.attempted_id == student_number,
-            )
-        )
-        .order_by(AuthAuditLog.created_at.desc())
-        .limit(limit)
+    stmt = _newest_of_either(
+        (
+            AuthAuditLog.id,
+            AuthAuditLog.success,
+            AuthAuditLog.failure_reason,
+            AuthAuditLog.created_at,
+        ),
+        AuthAuditLog.created_at,
+        AuthAuditLog.user_id == user_id,
+        AuthAuditLog.attempted_id == student_number,
+        limit,
     )
-    result = await db.scalars(stmt)
-    return list(result)
+    return _first_per_id((await db.execute(stmt)).all(), limit)
 
 
 async def list_student_audit_entries(
@@ -223,31 +263,33 @@ async def list_student_audit_entries(
     *,
     user_id: uuid.UUID,
     limit: int = 10,
-) -> list[AuditEntry]:
-    """Return recent audit entries where the student is the actor or target.
+) -> list[Row[Any]]:
+    """Return a student's newest audit entries as actor or target.
+
+    Only the columns the activity feed reads: the state snapshots stay unread.
+    Uses ``ix_audit_actor_time`` and ``ix_audit_entries_target_id``.
 
     SQL::
 
-        SELECT audit_entries.id, audit_entries.action, audit_entries.actor_id,
-               audit_entries.target_type, audit_entries.target_id,
-               audit_entries.payload, audit_entries.prior_state,
-               audit_entries.new_state, audit_entries.occurred_at
-        FROM audit_entries
-        WHERE audit_entries.actor_id = :user_id
-           OR audit_entries.target_id = :target_id
-        ORDER BY audit_entries.occurred_at DESC
-        LIMIT :limit
+        SELECT u.id, u.action, u.payload, u.occurred_at FROM (
+            (SELECT id, action, payload, occurred_at FROM audit_entries
+             WHERE actor_id = :user_id ORDER BY occurred_at DESC LIMIT :limit)
+            UNION ALL
+            (SELECT id, action, payload, occurred_at FROM audit_entries
+             WHERE target_id = :target_id ORDER BY occurred_at DESC LIMIT :limit)
+        ) AS u
+        ORDER BY u.occurred_at DESC
     """
-    stmt = (
-        select(AuditEntry)
-        .where(
-            or_(
-                AuditEntry.actor_id == user_id,
-                AuditEntry.target_id == str(user_id),
-            )
-        )
-        .order_by(AuditEntry.occurred_at.desc())
-        .limit(limit)
+    stmt = _newest_of_either(
+        (
+            AuditEntry.id,
+            AuditEntry.action,
+            AuditEntry.payload,
+            AuditEntry.occurred_at,
+        ),
+        AuditEntry.occurred_at,
+        AuditEntry.actor_id == user_id,
+        AuditEntry.target_id == str(user_id),
+        limit,
     )
-    result = await db.scalars(stmt)
-    return list(result)
+    return _first_per_id((await db.execute(stmt)).all(), limit)

@@ -45,6 +45,7 @@ __all__ = [
     "list_admin_appeals",
     "list_student_appeals",
     "recompute_standing",
+    "standing_report_counts",
     "unit_reduction_for",
 ]
 
@@ -137,4 +138,21 @@ async def decide_appeal(
         department=department,
         college=college,
         client_ip=client_ip,
+    )
+
+
+async def standing_report_counts(
+    db: AsyncSession,
+    *,
+    term_id: uuid.UUID,
+    program_code: str | None = None,
+    department: str | None = None,
+    college: str | None = None,
+) -> list[tuple[str, str, int, str, int]]:
+    return await service.standing_report_counts(
+        db,
+        term_id=term_id,
+        program_code=program_code,
+        department=department,
+        college=college,
     )
