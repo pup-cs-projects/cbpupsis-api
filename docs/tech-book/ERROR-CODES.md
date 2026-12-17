@@ -331,6 +331,7 @@ and counts toward the lockout without issuing a session.
 | 422 | `ACCOUNT_PROGRAM_UNKNOWN` | Unknown or inactive program code | `POST /admin/users` for a student whose `program` names no active program. | `users/exceptions.py` |
 | 422 | | (validation envelope) required for this role: ... | `POST /admin/users` without a field the role requires (student: `institutional_id`, `birthdate`, `program`, `year_level`; faculty: `institutional_id`, `department`; chairperson: `department`; dean: `college`), or with an invalid value (institutional id not `YYYY-NNNNN-XX-N`, birthdate not in the past, `year_level` outside 1 to 6, unknown `role`). The standard request-validation 422. | `users/schemas.py` |
 | 404 | | User {id} not found | `POST /admin/users/{id}/reissue-temporary-password` for a missing, deleted, or deactivated account. | `users/service.py` |
+| 422 | `VALIDATION_ERROR` | Unknown role filter | `GET /admin/users` or `GET /admin/users/export` with a `role` other than `STUDENT`, `FACULTY`, `ADMIN`, or `SUPERADMIN` (case-insensitive). Extra fields `field: "role"` and `allowed` (the four values). The submitted value is not echoed. | `users/exceptions.py` |
 
 ### user_import (`POST /admin/users/import`, admin app)
 

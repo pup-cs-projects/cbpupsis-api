@@ -362,6 +362,7 @@ def test_the_guard_finds_the_admin_apps_superadmin_routes() -> None:
     for expected in (
         "POST /admin/users",
         "GET /admin/users",
+        "GET /admin/users/export",
         "POST /admin/users/{user_id}/deactivate",
         "POST /admin/users/{user_id}/reissue-temporary-password",
         "POST /admin/users/import",

@@ -27,7 +27,7 @@ import uuid
 from collections.abc import Collection
 from datetime import date, datetime
 
-from sqlalchemy import delete, func, or_, select, union_all
+from sqlalchemy import Select, delete, func, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_database.models.users import (
@@ -329,8 +329,15 @@ async def list_users(
     offset: int,
     is_active: bool | None = None,
     is_verified: bool | None = None,
+    member_of: Select | None = None,
+    not_member_of: Select | None = None,
 ) -> tuple[list[User], int]:
     """Return one page of live users and the total matching count.
+
+    ``member_of`` and ``not_member_of`` are unexecuted id queries (the IAM
+    domain builds them from group names): the role filter keeps accounts in
+    the role's groups and drops those in a more privileged role's groups,
+    without loading either set of ids.
 
     Both filters are tri-state: ``None`` means "do not filter", so an
     administrator can ask for active users, inactive users, or both without the
@@ -378,10 +385,20 @@ async def list_users(
         FROM users
         WHERE users.deleted_at IS NULL AND users.is_active IS true
           AND users.email_verified_at IS NOT NULL
+          AND users.id IN (SELECT user_groups.user_id FROM user_groups
+                           JOIN groups ON groups.id = user_groups.group_id
+                           WHERE groups.name IN (:role_groups))
+          AND users.id NOT IN (SELECT user_groups.user_id FROM user_groups
+                               JOIN groups ON groups.id = user_groups.group_id
+                               WHERE groups.name IN (:higher_role_groups))
         ORDER BY users.created_at DESC, users.id DESC
         LIMIT :param_1 OFFSET :param_2
     """
     query = LIVE_USERS
+    if member_of is not None:
+        query = query.where(User.id.in_(member_of))
+    if not_member_of is not None:
+        query = query.where(User.id.not_in(not_member_of))
     if is_active is not None:
         query = query.where(User.is_active.is_(is_active))
     if is_verified is not None:
@@ -398,6 +415,67 @@ async def list_users(
         .offset(offset)
     )
     return list(result.scalars().all()), total or 0
+
+
+async def list_names_and_institutional_ids(
+    db: AsyncSession, user_ids: Collection[uuid.UUID]
+) -> tuple[dict[uuid.UUID, str], dict[uuid.UUID, str]]:
+    """Return the profile name and the institutional id of each listed user.
+
+    The name is ``first last`` from the profile; the id is the student number,
+    or the employee id from the faculty or admin profile. A user with neither
+    is absent from that map. Two statements, one per map, for a whole page.
+
+    SQL::
+
+        SELECT user_profiles.user_id, user_profiles.first_name,
+               user_profiles.last_name
+        FROM user_profiles
+        WHERE user_profiles.user_id IN (:user_ids);
+
+        SELECT student_profiles.user_id, student_profiles.student_number
+        FROM student_profiles WHERE student_profiles.user_id IN (:user_ids)
+        UNION ALL
+        SELECT faculty_profiles.user_id, faculty_profiles.employee_id
+        FROM faculty_profiles WHERE faculty_profiles.user_id IN (:user_ids)
+          AND faculty_profiles.employee_id IS NOT NULL
+        UNION ALL
+        SELECT admin_profiles.user_id, admin_profiles.employee_id
+        FROM admin_profiles WHERE admin_profiles.user_id IN (:user_ids)
+          AND admin_profiles.employee_id IS NOT NULL
+    """
+    names: dict[uuid.UUID, str] = {}
+    ids: dict[uuid.UUID, str] = {}
+    if not user_ids:
+        return names, ids
+    wanted = list(user_ids)
+    profiles = await db.execute(
+        select(
+            UserProfile.user_id, UserProfile.first_name, UserProfile.last_name
+        ).where(UserProfile.user_id.in_(wanted))
+    )
+    for user_id, first, last in profiles:
+        name = " ".join(part for part in (first, last) if part)
+        if name:
+            names[user_id] = name
+    numbers = await db.execute(
+        union_all(
+            select(StudentProfile.user_id, StudentProfile.student_number).where(
+                StudentProfile.user_id.in_(wanted)
+            ),
+            select(FacultyProfile.user_id, FacultyProfile.employee_id).where(
+                FacultyProfile.user_id.in_(wanted),
+                FacultyProfile.employee_id.is_not(None),
+            ),
+            select(AdminProfile.user_id, AdminProfile.employee_id).where(
+                AdminProfile.user_id.in_(wanted),
+                AdminProfile.employee_id.is_not(None),
+            ),
+        )
+    )
+    for user_id, number in numbers:
+        ids.setdefault(user_id, number)
+    return names, ids
 
 
 async def get_user_for_update(db: AsyncSession, user_id: uuid.UUID) -> User | None:
