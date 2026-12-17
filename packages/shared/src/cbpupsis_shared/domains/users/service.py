@@ -1205,3 +1205,30 @@ async def bind_students_for_curriculum_version(
             repository.update_student_curriculum(profile, curriculum_id)
             bound_ids.append(profile.user_id)
     return bound_ids
+
+
+async def stage_update_student_program(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    program_id: uuid.UUID,
+    curriculum_id: uuid.UUID | None,
+) -> tuple[uuid.UUID, uuid.UUID | None, StudentProfileRead]:
+    """Stage a program and curriculum version change without committing.
+
+    Returns ``(previous_program_id, previous_curriculum_id, updated_profile)``.
+    """
+    profile = await repository.get_student_profile_for_update(db, user_id)
+    if profile is None:
+        raise UserNotFoundError(user_id)
+    previous_program_id = profile.program_id
+    previous_curriculum_id = profile.curriculum_id
+    repository.update_student_program(
+        profile, program_id=program_id, curriculum_id=curriculum_id
+    )
+    await db.flush()
+    return (
+        previous_program_id,
+        previous_curriculum_id,
+        StudentProfileRead.model_validate(profile),
+    )
