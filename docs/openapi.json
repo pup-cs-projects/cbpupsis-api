@@ -6190,6 +6190,478 @@
         }
       }
     },
+    "/api/v1/admin/reports/grade-distribution": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Get Grade Distribution Report",
+        "description": "Mark counts, mean, and pass rate per section of a course (AC-RPT-002.1).",
+        "operationId": "get_admin_grade_distribution_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "courseId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Courseid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeDistributionReportRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/grade-distribution/export": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Export Grade Distribution Report",
+        "description": "The grade distribution as a CSV or PDF file (AC-RPT-002.4).",
+        "operationId": "export_admin_grade_distribution_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "courseId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Courseid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/standing": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Get Standing Report",
+        "description": "Counts per standing tier by program and year level (AC-RPT-002.2).",
+        "operationId": "get_admin_standing_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "programCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Programcode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandingReportRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/standing/export": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Export Standing Report",
+        "description": "The academic standing report as a CSV or PDF file (AC-RPT-002.4).",
+        "operationId": "export_admin_standing_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "termId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Termid"
+            }
+          },
+          {
+            "name": "programCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Programcode"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/retention": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Get Retention Report",
+        "description": "An entry-year cohort's enrollment per later term (AC-RPT-002.3).",
+        "operationId": "get_admin_retention_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entryYear",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entryyear"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionReportRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports/retention/export": {
+      "get": {
+        "tags": [
+          "admin-reports"
+        ],
+        "summary": "Export Retention Report",
+        "description": "The retention report as a CSV or PDF file (AC-RPT-002.4).",
+        "operationId": "export_admin_retention_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entryYear",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entryyear"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT: a missing or malformed query value."
+          },
+          "403": {
+            "description": "AUTH_INSUFFICIENT_ROLE: Finance and other roles."
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND: unknown term, course, or program."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/overload-requests": {
       "get": {
         "tags": [
@@ -15711,6 +16183,140 @@
         "title": "GradeDeadlineRead",
         "description": "Grade submission deadline and whether it has passed."
       },
+      "GradeDistributionReportRead": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "courseId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Courseid"
+          },
+          "courseCode": {
+            "type": "string",
+            "title": "Coursecode"
+          },
+          "courseTitle": {
+            "type": "string",
+            "title": "Coursetitle"
+          },
+          "marks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Marks"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/GradeDistributionSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "courseId",
+          "courseCode",
+          "courseTitle",
+          "marks",
+          "sections"
+        ],
+        "title": "GradeDistributionReportRead",
+        "description": "Grade distribution of one course in one term, per section (AC-RPT-002.1)."
+      },
+      "GradeDistributionSection": {
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sectionid"
+          },
+          "sectionName": {
+            "type": "string",
+            "title": "Sectionname"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count",
+            "description": "Students with a finalized mark; null when suppressed."
+          },
+          "suppressed": {
+            "type": "boolean",
+            "title": "Suppressed",
+            "description": "True when the section has fewer than 5 students (\"fewer than 5\")."
+          },
+          "counts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counts",
+            "description": "Students per mark (1.00 to 5.00, INC, W, PASS, FAIL)."
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean",
+            "description": "Mean of the numeric marks (1.00 to 5.00), two decimals.",
+            "examples": [
+              "2.55"
+            ]
+          },
+          "passRate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passrate",
+            "description": "Percent of graded students who passed (1.00 to 3.00 or PASS); INC and W count in the denominator. Two decimals.",
+            "examples": [
+              "57.14"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "sectionId",
+          "sectionName",
+          "count",
+          "suppressed",
+          "counts",
+          "mean",
+          "passRate"
+        ],
+        "title": "GradeDistributionSection",
+        "description": "One section's mark counts. Groups under 5 students show no numbers."
+      },
       "GradeDraftItemInput": {
         "properties": {
           "enrollmentId": {
@@ -18421,6 +19027,119 @@
         "title": "RestoreStatusRead",
         "description": "A backup's restore request and its progress (AC-ADM-001.6)."
       },
+      "RetentionReportRead": {
+        "properties": {
+          "entryYear": {
+            "type": "integer",
+            "title": "Entryyear"
+          },
+          "cohortSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cohortsize"
+          },
+          "suppressed": {
+            "type": "boolean",
+            "title": "Suppressed"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/RetentionTermRow"
+            },
+            "type": "array",
+            "title": "Terms"
+          },
+          "shifted": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shifted"
+          },
+          "dropped": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropped"
+          },
+          "graduated": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graduated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entryYear",
+          "cohortSize",
+          "suppressed",
+          "terms",
+          "shifted",
+          "dropped",
+          "graduated"
+        ],
+        "title": "RetentionReportRead",
+        "description": "Retention of an entry-year cohort (AC-RPT-002.3)."
+      },
+      "RetentionTermRow": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "academicYear": {
+            "type": "string",
+            "title": "Academicyear"
+          },
+          "semester": {
+            "type": "string",
+            "title": "Semester"
+          },
+          "enrolled": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enrolled",
+            "description": "Null when the cohort is suppressed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "academicYear",
+          "semester",
+          "enrolled"
+        ],
+        "title": "RetentionTermRow",
+        "description": "How many of the cohort are enrolled in one term."
+      },
       "RosterEntryRead": {
         "properties": {
           "user_id": {
@@ -19577,6 +20296,107 @@
         ],
         "title": "StandingRead",
         "description": "Stored academic standing response returned to the signed-in student."
+      },
+      "StandingReportRead": {
+        "properties": {
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Termid"
+          },
+          "programCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Programcode"
+          },
+          "tiers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tiers"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/StandingReportRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "termId",
+          "programCode",
+          "tiers",
+          "rows"
+        ],
+        "title": "StandingReportRead",
+        "description": "Stored academic standing counts for a term, in the caller's scope."
+      },
+      "StandingReportRow": {
+        "properties": {
+          "programCode": {
+            "type": "string",
+            "title": "Programcode"
+          },
+          "programName": {
+            "type": "string",
+            "title": "Programname"
+          },
+          "yearLevel": {
+            "type": "integer",
+            "title": "Yearlevel"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count",
+            "description": "Students in the group; null if suppressed."
+          },
+          "suppressed": {
+            "type": "boolean",
+            "title": "Suppressed"
+          },
+          "tiers": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiers",
+            "description": "Students per tier: GOOD_STANDING, WARNING_L1, WARNING_L2, PROBATION, COLLEGE_DROPPING, UNIVERSITY_DISMISSAL. Null when suppressed."
+          }
+        },
+        "type": "object",
+        "required": [
+          "programCode",
+          "programName",
+          "yearLevel",
+          "count",
+          "suppressed",
+          "tiers"
+        ],
+        "title": "StandingReportRow",
+        "description": "Standing tier counts for one program and year level (AC-RPT-002.2)."
       },
       "StudentDashboardData": {
         "properties": {
