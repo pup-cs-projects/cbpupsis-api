@@ -47,7 +47,7 @@ RUN_ADMIN := $(COMPOSE) run --rm api-admin
 .DEFAULT_GOAL := help
 .PHONY: help build up down restart logs shell ps \
         migrate migrate-status migrate-create migrate-down \
-        seed seed-programs seed-e2e digests prune worker create-admin create-user \
+        seed seed-programs seed-e2e digests prune backup-check worker create-admin create-user \
         test test-docker e2e lint fmt check install hooks setup clean
 
 # --- lifecycle --------------------------------------------------------------
@@ -134,6 +134,9 @@ prune:  ## Delete rows past their retention window (what the scheduler runs)
 
 expire-incompletes:  ## Convert expired INC grades to 5.00 (daily scheduler job)
 	$(RUN_ADMIN) python -m scripts.expire_incompletes
+
+backup-check:  ## Show whether backup storage and the restore target are configured
+	$(RUN_ADMIN) python -m cbpupsis_api_admin.backup_worker check
 
 recompute-standing:  ## Store term-close academic standing (term-close scheduler job; TERM_ID=<uuid> optional)
 	$(RUN_ADMIN) python -m scripts.recompute_standing $(if $(TERM_ID),--term-id $(TERM_ID),)

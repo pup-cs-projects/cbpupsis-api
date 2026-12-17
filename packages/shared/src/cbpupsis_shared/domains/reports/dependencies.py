@@ -21,7 +21,10 @@ from cbpupsis_shared.domains.auth.exceptions import (
     NotAuthenticatedError,
 )
 from cbpupsis_shared.domains.iam import service as iam_service
-from cbpupsis_shared.domains.reports.constants import READ_ENROLLMENT_REPORT
+from cbpupsis_shared.domains.reports.constants import (
+    READ_ACADEMIC_REPORT,
+    READ_ENROLLMENT_REPORT,
+)
 from cbpupsis_shared.domains.reports.exceptions import InsufficientRoleError
 from cbpupsis_shared.domains.users import client as users_client
 from cbpupsis_shared.domains.users.constants import AdminPosition
@@ -50,6 +53,28 @@ async def require_report_scope(
 
     Finance accounts and unauthorized roles receive 403 AUTH_INSUFFICIENT_ROLE.
     """
+    return await _resolve_scope(request, credentials, db, READ_ENROLLMENT_REPORT)
+
+
+async def require_academic_report_scope(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: AsyncSession = Depends(get_db),
+) -> ReportScope:
+    """Require ReadAcademicReport (Chair, Dean, Registrar) within role scope.
+
+    Finance accounts and unauthorized roles receive 403 AUTH_INSUFFICIENT_ROLE.
+    """
+    return await _resolve_scope(request, credentials, db, READ_ACADEMIC_REPORT)
+
+
+async def _resolve_scope(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None,
+    db: AsyncSession,
+    permission: str,
+) -> ReportScope:
+    """Authenticate the admin session, check ``permission``, and resolve scope."""
     token = (
         credentials.credentials
         if credentials is not None
@@ -81,7 +106,7 @@ async def require_report_scope(
     await auth_client.check_session(db, claims)
 
     granted = await iam_service.get_effective_permissions(db, user_id)
-    if READ_ENROLLMENT_REPORT not in granted and role != ROLE_SUPERADMIN:
+    if permission not in granted and role != ROLE_SUPERADMIN:
         raise InsufficientRoleError
 
     profile = await users_client.get_admin_profile(db, user_id)

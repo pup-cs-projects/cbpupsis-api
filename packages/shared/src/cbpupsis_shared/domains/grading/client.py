@@ -73,6 +73,7 @@ __all__ = [
     "get_section_grade_deadline",
     "get_section_grades",
     "get_student_scholastic_standing",
+    "grade_distribution_counts",
     "list_admin_incomplete_completions",
     "list_corrections",
     "list_faculty_incompletes",
@@ -112,3 +113,20 @@ async def get_student_scholastic_standing(
     db: AsyncSession, student_id: uuid.UUID
 ) -> ScholasticStandingRead:
     return await service.get_student_scholastic_standing(db, student_id)
+
+
+async def grade_distribution_counts(
+    db: AsyncSession,
+    *,
+    term_id: uuid.UUID,
+    course_id: uuid.UUID,
+    department: str | None = None,
+    college: str | None = None,
+) -> list[tuple[uuid.UUID, str, str, int]]:
+    return await service.grade_distribution_counts(
+        db,
+        term_id=term_id,
+        course_id=course_id,
+        department=department,
+        college=college,
+    )

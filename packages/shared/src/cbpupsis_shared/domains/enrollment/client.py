@@ -109,6 +109,7 @@ __all__ = [
     "read_certificate",
     "record_enrollments",
     "require_academics",
+    "retention_report_counts",
     "section_roster_add_drop",
     "section_roster_enrollments",
     "stage_reissue",
@@ -397,4 +398,16 @@ async def decide_add_drop_request(
         college=college,
         client_ip=client_ip,
         version=version,
+    )
+
+
+async def retention_report_counts(
+    db: AsyncSession,
+    *,
+    entry_year: int,
+    department: str | None = None,
+    college: str | None = None,
+) -> tuple[tuple[int, int, int, int], dict[uuid.UUID, int]]:
+    return await service.retention_report_counts(
+        db, entry_year=entry_year, department=department, college=college
     )

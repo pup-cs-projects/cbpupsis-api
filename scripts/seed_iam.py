@@ -81,6 +81,10 @@ PERMISSIONS: list[tuple[str, str]] = [
     ("CreatePayment", "Create an exactly-once payment for your own account"),
     ("ReadPayment", "Read and download receipts for your own payments"),
     ("ReadEnrollmentReport", "Read enrollment counts and statistics report"),
+    (
+        "ReadAcademicReport",
+        "Read grade distribution, standing, and retention reports in your scope",
+    ),
     ("ReadEnrollment", "Read your own enrollment eligibility and unit ceiling"),
     ("ReadCatalog", "Read courses, curricula, and sections within your Admin scope"),
     (
@@ -158,6 +162,7 @@ POLICIES: dict[str, list[str]] = {
     "AssessmentReader": ["ReadAssessment"],
     "PaymentAuthor": ["CreatePayment", "ReadPayment"],
     "EnrollmentReportReader": ["ReadEnrollmentReport"],
+    "AcademicReportReader": ["ReadAcademicReport"],
     "EnrollmentReader": ["ReadEnrollment"],
     "CatalogReader": ["ReadCatalog"],
     "CatalogAdmin": ["ReadCatalog", "ManageCatalog", "ApproveSubstitution"],

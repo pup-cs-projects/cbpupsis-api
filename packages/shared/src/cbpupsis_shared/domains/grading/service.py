@@ -2278,3 +2278,21 @@ async def sync_term_standings(
         if standing is not None and row.academic_standing != standing:
             row.academic_standing = standing
             row.calculated_at = calculated_at
+
+
+async def grade_distribution_counts(
+    db: AsyncSession,
+    *,
+    term_id: uuid.UUID,
+    course_id: uuid.UUID,
+    department: str | None = None,
+    college: str | None = None,
+) -> list[tuple[uuid.UUID, str, str, int]]:
+    """Finalized mark counts per section of one course in a term (US-RPT-002)."""
+    return await repository.grade_distribution_counts(
+        db,
+        term_id=term_id,
+        course_id=course_id,
+        department=department,
+        college=college,
+    )
