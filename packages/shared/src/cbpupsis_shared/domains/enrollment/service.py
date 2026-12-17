@@ -490,6 +490,12 @@ async def count_section_enrollments(db: AsyncSession, section_id: uuid.UUID) -> 
     return await repository.count_section_enrollments(db, section_id)
 
 
+async def count_enrolled_by_section(
+    db: AsyncSession, section_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    return await repository.count_enrolled_by_section(db, section_ids)
+
+
 async def get_enrollment_report_counts(
     db: AsyncSession,
     *,
