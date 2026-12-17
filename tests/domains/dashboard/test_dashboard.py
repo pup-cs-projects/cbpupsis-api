@@ -651,7 +651,7 @@ class TestNonFunctionalRequirementsAndArchitecture:
         headers = await _get_student_headers(client, student_num)
 
         with patch(
-            "cbpupsis_shared.domains.billing.client.get_student_holds",
+            "cbpupsis_shared.domains.billing.client.get_student_holds_read_only",
             side_effect=RuntimeError("Billing service temporary outage"),
         ):
             resp = await client.get(DASHBOARD_URL, headers=headers)
