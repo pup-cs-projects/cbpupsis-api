@@ -19,6 +19,7 @@ from cbpupsis_api_student.domains.payments.router import (
     public_router as payments_public_router,
 )
 from cbpupsis_api_student.domains.payments.router import router as payments_router
+from cbpupsis_api_student.domains.petitions.router import router as petitions_router
 from cbpupsis_api_student.domains.schedule.cor_router import (
     public_router as cor_public_router,
 )
@@ -40,6 +41,9 @@ from cbpupsis_api_student.domains.student_enrollment.router import (
 )
 from cbpupsis_api_student.domains.student_evaluations.router import (
     router as evaluations_router,
+)
+from cbpupsis_api_student.domains.student_grade_appeals.router import (
+    router as grade_appeals_router,
 )
 from cbpupsis_api_student.domains.student_grades.router import router as grades_router
 from cbpupsis_api_student.domains.student_profile.router import (
@@ -101,6 +105,8 @@ MOUNTS: tuple[RouterMount, ...] = (
     ITEMS,
     GRADES,
     RouterMount(student_standing_router, "/student", "student-standing"),
+    RouterMount(grade_appeals_router, "/student", "student-grade-appeals"),
+    RouterMount(petitions_router, "/student", "student-petitions"),
     ENROLLMENT,
     EVALUATIONS,
     SCHEDULE,

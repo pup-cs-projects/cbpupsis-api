@@ -134,6 +134,8 @@ class WaiverRead(WaiverFiled):
     review_remarks: str | None
     vpaa_reference: str | None
     created_at: datetime
+    #: When the final step approved it. A rejection records no time yet.
+    decided_at: datetime | None = None
 
 
 class WaiverReviewer(BaseModel):

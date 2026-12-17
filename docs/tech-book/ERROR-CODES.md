@@ -11,7 +11,7 @@ Add the row in the same commit as the code that raises it.
 | | |
 |---|---|
 | **Last updated** | 2026-12-17 |
-| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, and `shift_requests` in `packages/shared`; `items` and `student_profile` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
+| **Source** | `cbpupsis_core/exceptions.py`, `cbpupsis_core/middleware/rate_limit.py` (in `packages/core`), and each domain's `exceptions.py`: `auth`, `users`, `iam`, `notifications`, `curriculum`, `sections`, `grading`, `enrollment`, `evaluations`, `grade_appeals`, and `shift_requests` in `packages/shared`; `items`, `student_profile`, and `petitions` in `apps/api-student`; `admin_auth`, `superadmin_ops`, and `user_import` in `apps/api-admin`. The `student_auth` and `faculty_auth` domains raise the shared `auth` classes and add none of their own. |
 
 ## Faculty evaluation (US-FORM-001)
 
@@ -35,6 +35,28 @@ answers them 403 `AUTH_INSUFFICIENT_ROLE`. Session and MFA contracts also apply.
 | 422 | `DECISION_REMARKS_REQUIRED` | Rejection attempted without non-blank remarks. |
 | 404 | `RESOURCE_NOT_FOUND` | Unknown target program, another student's shift request, or a request outside the Dean's college scope. |
 | 403 | `AUTH_INSUFFICIENT_ROLE` | Missing `ReadShiftRequest` / `DecideShiftRequest`, Chair attempting a `PATCH`, Registrar attempting `RELEASE` or `ACCEPT`, or student calling admin shift routes. |
+
+## Petitions list (US-FORM-003)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_INPUT` | `GET /api/v1/student/petitions` got an unknown `kind` or `status`, a `limit` outside 1 to 50, or a negative `offset`. Returns `field`, and `allowed` for `kind` and `status`. A kind whose owning domain is not on `dev` yet is unknown. |
+
+The list answers only the caller's own requests, so it has no 404. Missing
+`ReadOwnPetition` is the standard 403 missing-permission response.
+
+## Grade appeals (US-FORM-002)
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 404 | `RESOURCE_NOT_FOUND` | Existing shared code: the section has no posted final grade of the caller's, the appeal belongs to another student, the faculty member is not the faculty of record, or the appeal is not escalated or is outside the Chair's department. Nothing is saved. |
+| 413 | `FILE_TOO_LARGE` | The evidence file is over 5 MB. Returns `field: "file"`, `acceptedFormats`, and `maxBytes`. Nothing is saved. |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | The evidence content is not a valid PDF, JPEG, or PNG (the file name and declared type are ignored). Same extra fields as above. Nothing is saved. |
+| 422 | `VALIDATION_ERROR` | The reason is empty or over 4000 characters. Returns `field: "reason"`. Nothing is saved. |
+| 409 | `GRADE_APPEAL_ALREADY_OPEN` | An appeal for the same grade is still `PENDING_FACULTY` or `PENDING_CHAIR`. Returns `appealId` of the open appeal. |
+| 409 | `REQUEST_ALREADY_DECIDED` | The appeal is already approved or rejected, or (for the faculty member) it was already escalated to the Chair. |
+| 422 | `DECISION_REMARKS_REQUIRED` | A faculty member or Chair rejected an appeal without nonblank remarks. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Existing shared code: a Dean or Registrar attempted `PATCH /api/v1/admin/grade-appeals/{appealId}`, or an admin position without `ReadGradeAppeal` opened the list. |
 
 ## Correction of Entry (US-FAC-002)
 
@@ -169,6 +191,17 @@ See [student account contracts and acceptance gates](STUDENT-ACCOUNT.md).
 | 409 | `FEE_STRUCTURE_IN_USE` | The fee structure cannot be modified because student assessments have already been generated for this term. |
 | 404 | `RESOURCE_NOT_FOUND` | Unknown academic term ID. |
 | 403 | — | Session lacks `ManageFeeStructure` permission (Registrar, Dean, or Chairperson). |
+
+## Academic performance reports (US-RPT-002)
+
+`GET /api/v1/admin/reports/grade-distribution`, `/standing`, `/retention`, and each `/export`.
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_INPUT` | A missing or malformed `termId`, `courseId`, or `entryYear`, or an export `format` other than `csv` or `pdf`. |
+| 404 | `RESOURCE_NOT_FOUND` | Unknown `termId`, `courseId`, or `programCode`. |
+| 403 | `AUTH_INSUFFICIENT_ROLE` | Session lacks `ReadAcademicReport`, or is a Finance account. |
+| 200 | (none) | A group of 1 to 4 students has `count: null` and `suppressed: true` (AC-RPT-002.6). |
 
 ## The envelope
 

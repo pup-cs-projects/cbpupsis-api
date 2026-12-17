@@ -10,6 +10,9 @@ from __future__ import annotations
 from cbpupsis_api_faculty.domains.faculty_auth.router import (
     router as faculty_auth_router,
 )
+from cbpupsis_api_faculty.domains.faculty_grade_appeals.router import (
+    router as grade_appeals_router,
+)
 from cbpupsis_api_faculty.domains.faculty_grades.correction_router import (
     router as corrections_router,
 )
@@ -37,6 +40,7 @@ INCOMPLETES = RouterMount(
 )
 
 CORRECTIONS = RouterMount(corrections_router, "/faculty", "faculty-grade-corrections")
+GRADE_APPEALS = RouterMount(grade_appeals_router, "/faculty", "faculty-grade-appeals")
 MOUNTS: tuple[RouterMount, ...] = (
     *COMMON_MOUNTS,
     FACULTY_AUTH,
@@ -44,5 +48,6 @@ MOUNTS: tuple[RouterMount, ...] = (
     SECTIONS,
     GRADES,
     CORRECTIONS,
+    GRADE_APPEALS,
     INCOMPLETES,
 )

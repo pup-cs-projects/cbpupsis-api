@@ -135,6 +135,9 @@ prune:  ## Delete rows past their retention window (what the scheduler runs)
 expire-incompletes:  ## Convert expired INC grades to 5.00 (daily scheduler job)
 	$(RUN_ADMIN) python -m scripts.expire_incompletes
 
+escalate-grade-appeals:  ## Send grade appeals with no faculty action in 14 days to the Chair (daily scheduler job)
+	$(RUN_ADMIN) python -m scripts.escalate_grade_appeals
+
 backup-check:  ## Show whether backup storage and the restore target are configured
 	$(RUN_ADMIN) python -m cbpupsis_api_admin.backup_worker check
 
