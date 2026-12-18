@@ -11,6 +11,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from cbpupsis_core.emails import MFA_ENABLED_SUBJECT
 from cbpupsis_core.events import Event
 from cbpupsis_database.models.audit import AuditEntry
 from cbpupsis_database.models.notifications import Notification
@@ -272,7 +273,8 @@ async def test_ac_fac_005_4_notification_preferences_and_opt_out_stops_delivery(
     await db.commit()
     assert await drain_outbox() >= 1
 
-    assert sent_emails == []
+    # The faculty's own MFA-enabled notice from signing in is not this event.
+    assert [m for m in sent_emails if m["subject"] != MFA_ENABLED_SUBJECT] == []
     in_app_rows = (
         await db.scalars(
             select(Notification).where(

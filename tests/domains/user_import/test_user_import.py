@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.config import settings
+from cbpupsis_core.emails import WELCOME_SUBJECT
 from cbpupsis_database.models.users import AdminProfile, StudentProfile, User
 from tests.conftest import temporary_password_from
 
@@ -83,7 +84,8 @@ class TestAValidFile:
         assert (dean.position, dean.college) == ("dean", "CCIS")
 
         await drain_outbox()
-        assert sorted(m["to"] for m in sent_emails) == [
+        welcome = [m for m in sent_emails if m["subject"] == WELCOME_SUBJECT]
+        assert sorted(m["to"] for m in welcome) == [
             "ana@example.com",
             "ben@example.com",
             "dan@example.com",

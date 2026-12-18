@@ -33,12 +33,16 @@ from cbpupsis_database.models.users import (
 )
 from cbpupsis_shared.domains.auth import service as auth_service
 from cbpupsis_shared.domains.auth.security import hash_password, totp_at
-from cbpupsis_shared.domains.grading.client import expire_overdue_incompletes
+from cbpupsis_shared.domains.grading.client import (
+    expire_overdue_incompletes,
+    remind_pending_incompletes,
+)
 from cbpupsis_shared.domains.grading.constants import (
     CREATE_INCOMPLETE_COMPLETION,
     INC_COMPLETION_DECIDED_EVENT,
     INC_COMPLETION_ENDORSED_ACTION,
     INC_COMPLETION_FILED_ACTION,
+    INC_DEADLINE_REMINDER_EVENT,
     INC_EXPIRED_ACTION,
     INC_EXPIRED_EVENT,
     READ_GRADE,
@@ -1046,3 +1050,73 @@ async def test_ac_fac_001_8_daily_job_run_twice_same_day_is_idempotent(
         await db.scalars(select(IncExpiryRun).where(IncExpiryRun.run_key == run_key))
     )
     assert len(runs) == 1
+
+
+async def test_inc_deadline_reminders_go_once_per_threshold(
+    client: AsyncClient,
+    db: AsyncSession,
+    inc_setup,
+    drain_outbox,
+    sent_emails,
+) -> None:
+    """Email template 9: reminders at 90, 30, and 7 days, each sent once."""
+    setup = inc_setup
+    headers = await _faculty_headers(client, "2021-00951-MN-0")
+    await client.put(
+        f"/api/v1/faculty/sections/{setup['section_a_id']}/grades/draft",
+        headers=headers,
+        json={
+            "version": 1,
+            "grades": [
+                {"enrollmentId": str(setup["alice_enr_a_id"]), "finalGrade": "1.50"},
+                {"enrollmentId": str(setup["bob_enr_a_id"]), "mark": "INC"},
+            ],
+        },
+    )
+    assert (
+        await client.post(
+            f"/api/v1/faculty/sections/{setup['section_a_id']}/grades/finalize",
+            headers=headers,
+        )
+    ).status_code == 200
+    bob_grade = await db.scalar(
+        select(StudentGrade).where(
+            StudentGrade.enrollment_item_id == setup["bob_enr_a_id"]
+        )
+    )
+    assert bob_grade is not None
+    deadline = bob_grade.inc_expires_at
+    if deadline.tzinfo is None:
+        deadline = deadline.replace(tzinfo=UTC)
+
+    far = await remind_pending_incompletes(db, as_of=deadline - timedelta(days=120))
+    assert far.reminded == 0
+
+    at_25 = deadline - timedelta(days=25)
+    first = await remind_pending_incompletes(db, as_of=at_25)
+    again = await remind_pending_incompletes(db, as_of=at_25 + timedelta(days=1))
+    assert (first.reminded, again.reminded) == (1, 0)
+
+    at_6 = await remind_pending_incompletes(db, as_of=deadline - timedelta(days=6))
+    assert at_6.reminded == 1
+
+    reminders = list(
+        await db.scalars(
+            select(OutboxMessage).where(
+                OutboxMessage.event_name == INC_DEADLINE_REMINDER_EVENT
+            )
+        )
+    )
+    assert sorted(m.payload["threshold_days"] for m in reminders) == [7, 30]
+    assert {m.payload["user_id"] for m in reminders} == {str(setup["bob_id"])}
+    assert all(m.payload["course_code"] == "COMP 301" for m in reminders)
+
+    await drain_outbox()
+    mails = [m for m in sent_emails if "Incomplete Grade Reminder" in m["subject"]]
+    assert sorted(m["subject"] for m in mails) == [
+        "[CBPUPSIS URGENT] Incomplete Grade Reminder: 25 Days Left",
+        "[CBPUPSIS URGENT] Incomplete Grade Reminder: 6 Days Left",
+    ]
+    assert all(m["to"] == "bob.eng@iskolarngbayan.pup.edu.ph" for m in mails)
+    assert all("COMP 301 - Algorithms and Complexity" in m["body"] for m in mails)
+    assert all("INC" in m["body"] and "5.00" not in m["body"] for m in mails)

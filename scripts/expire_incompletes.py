@@ -1,4 +1,8 @@
-"""Daily job turning overdue Incomplete (INC) grades into 5.00 idempotently.
+"""Daily INC job: deadline reminders, then overdue INC marks into 5.00.
+
+Both steps are idempotent. Reminders go out once per INC at 90, 30, and 7 days
+before the deadline (keyed in the outbox); the expiry sweep runs once per run
+key.
 
 Run on a schedule (EventBridge Scheduler firing one task per day)::
 
@@ -20,6 +24,7 @@ from cbpupsis_database.session import AsyncSessionLocal, engine
 from cbpupsis_shared.domains.grading.client import (
     IncExpiryRunResult,
     expire_overdue_incompletes,
+    remind_pending_incompletes,
 )
 from cbpupsis_shared.outbox import notify_wakeup
 
@@ -45,10 +50,12 @@ async def run_inc_expiry(
     resolved_key = run_key or default_run_key(as_of)
     try:
         async with AsyncSessionLocal() as db:
+            reminders = await remind_pending_incompletes(db, as_of=as_of)
+            logger.info("grading.inc_reminders_completed", extra=reminders.model_dump())
             result = await expire_overdue_incompletes(
                 db, run_key=resolved_key, as_of=as_of
             )
-            if result.converted > 0:
+            if result.converted > 0 or reminders.reminded > 0:
                 await notify_wakeup(db)
         logger.info("grading.inc_expiry_completed", extra=result.model_dump())
         return result
@@ -58,7 +65,10 @@ async def run_inc_expiry(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Convert expired INC marks to 5.00 and recompute standing."
+        description=(
+            "Send INC deadline reminders, convert expired INC marks to 5.00, "
+            "and recompute standing."
+        )
     )
     parser.add_argument(
         "--run-key",

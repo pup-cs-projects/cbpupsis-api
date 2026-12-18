@@ -368,7 +368,7 @@ def superadmin_headers(superadmin_tokens):
 
 def temporary_password_from(email: dict[str, str]) -> str:
     """Extract the temporary password from a captured welcome email."""
-    return email["body"].split("temporary password:\n\n")[1].split("\n")[0].strip()
+    return email["body"].split("- Temporary password: ")[1].split("\n")[0].strip()
 
 
 @pytest.fixture

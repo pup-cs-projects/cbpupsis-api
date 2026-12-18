@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from cbpupsis_core.events import Event
 from cbpupsis_database.models.auth import AuthFailureStep, MfaType
 from cbpupsis_shared.domains.auth import repository
 from cbpupsis_shared.domains.auth.exceptions import (
@@ -31,6 +32,28 @@ from cbpupsis_shared.domains.auth.security import (
     totp_provisioning_uri,
 )
 from cbpupsis_shared.domains.auth.service.lockout import record_sign_in_failure
+from cbpupsis_shared.outbox import publish_transactional
+
+#: Published when a user finishes enrolling a second factor, any role. The
+#: notifications domain emails the owner (template 2, "MFA Setup Successful").
+MFA_ENABLED_EVENT = "auth.mfa_enabled"
+
+
+def stage_mfa_enabled_notice(
+    db: AsyncSession, user_id: uuid.UUID, method: MfaType
+) -> None:
+    """Stage the MFA-enabled notice; it commits with the enrollment or not at all."""
+    publish_transactional(
+        db,
+        Event(
+            name=MFA_ENABLED_EVENT,
+            payload={
+                "user_id": str(user_id),
+                "method": method.value,
+                "enabled_at": datetime.now(UTC).isoformat(),
+            },
+        ),
+    )
 
 
 async def bind_mfa_challenge(db: AsyncSession, user_id: uuid.UUID, jti: str) -> None:
@@ -143,6 +166,8 @@ async def verify_totp(
         totp_last_counter=counter,
         last_used_at=datetime.now(UTC),
     )
+    if enrolling:
+        stage_mfa_enabled_notice(db, user_id, MfaType.totp)
 
 
 async def get_webauthn_factor(
@@ -190,7 +215,11 @@ async def stage_webauthn_factor(
             db, user_id=user_id, mfa_type=MfaType.webauthn, **fields
         )
     else:
+        was_enrolled = existing.is_enrolled
         repository.update_mfa_credential(existing, **fields)
+        if was_enrolled:
+            return
+    stage_mfa_enabled_notice(db, user_id, MfaType.webauthn)
 
 
 async def record_webauthn_use(

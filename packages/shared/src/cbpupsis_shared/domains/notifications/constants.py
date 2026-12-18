@@ -48,6 +48,14 @@ GRADES_POSTED_EMAIL = "grades_posted"
 ENROLLMENT_CONFIRMED_EMAIL = "enrollment_confirmed"
 PAYMENT_RECEIPT_EMAIL = "payment_receipt"
 PAYMENT_OVERDUE_EMAIL = "payment_overdue"
+#: The rest of the BA template set ("CBPUPSIS Privacy Policy, Terms of Use, and
+#: Email Templates"), on the same exactly-once path.
+TUITION_ASSESSMENT_EMAIL = "tuition_assessment"
+ADD_DROP_RESULT_EMAIL = "add_drop_result"
+OVERLOAD_RESULT_EMAIL = "overload_result"
+INC_REMINDER_EMAIL = "inc_reminder"
+STANDING_RESULT_EMAIL = "standing_result"
+EVALUATION_OPEN_EMAIL = "evaluation_open"
 
 #: The source events those emails listen for. Literals rather than imports:
 #: a domain may import another domain only through its service or client, and
@@ -57,6 +65,15 @@ OFFICIALLY_ENROLLED_EVENT = "enrollment.officially_enrolled"
 #: Published by billing when a payment settles (`_settle_locked`).
 PAYMENT_SETTLED_EVENT = "billing.payment_settled"
 ACCOUNT_OVERDUE_EVENT = "billing.account_overdue"
+ADD_DROP_DECIDED_EVENT = "enrollment.add_drop_decided"
+OVERLOAD_DECIDED_EVENT = "enrollment.overload_decided"
+#: Published by the daily INC job at 90, 30, and 7 days before the deadline.
+INC_DEADLINE_REMINDER_EVENT = "grading.inc_deadline_reminder"
+#: Published by the term-close standing job when a student's tier changes.
+STANDING_EVALUATED_EVENT = "academic_standing.evaluated"
+#: Published by the daily evaluation job while a period is open.
+EVALUATION_PERIOD_OPEN_EVENT = "evaluations.period_open"
+MFA_ENABLED_EVENT = "auth.mfa_enabled"
 
 
 @dataclass(frozen=True)
@@ -112,16 +129,27 @@ NOTIFICATION_TYPES: dict[str, NotificationTypeSpec] = {
     "auth.account_locked": NotificationTypeSpec(
         default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
     ),
+    # Template 2: the owner hears when a second factor is enrolled, because an
+    # attacker enrolling their own authenticator is a takeover signal.
+    MFA_ENABLED_EVENT: NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
+    ),
     #: The periodic summary. Optional, unlike the security notices — a digest
     #: is a convenience, and a user who does not want one should be able to say
     #: so.
     "notifications.digest": NotificationTypeSpec(default_channels=(Channel.EMAIL,)),
     "enrollment.confirmed": NotificationTypeSpec(default_channels=(Channel.IN_APP,)),
-    "enrollment.overload_decided": NotificationTypeSpec(
-        default_channels=(Channel.IN_APP,)
+    # Templates 7 and 12: the decision is emailed once, following the
+    # student's email preference; the in-app entry is always created.
+    OVERLOAD_DECIDED_EVENT: NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP),
+        locked_channels=(Channel.IN_APP,),
+        email_template=OVERLOAD_RESULT_EMAIL,
     ),
-    "enrollment.add_drop_decided": NotificationTypeSpec(
-        default_channels=(Channel.IN_APP,)
+    ADD_DROP_DECIDED_EVENT: NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP),
+        locked_channels=(Channel.IN_APP,),
+        email_template=ADD_DROP_RESULT_EMAIL,
     ),
     # US-ADM-004: the email follows the student's preference; the in-app
     # entry is always created.
@@ -144,6 +172,24 @@ NOTIFICATION_TYPES: dict[str, NotificationTypeSpec] = {
     ),
     "grading.inc_expired": NotificationTypeSpec(
         default_channels=(Channel.EMAIL, Channel.IN_APP), optional=False
+    ),
+    # Template 9: not opt-outable, like the expiry it warns about.
+    INC_DEADLINE_REMINDER_EVENT: NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP),
+        optional=False,
+        email_template=INC_REMINDER_EMAIL,
+    ),
+    # Template 10: a standing restricts enrollment, so the notice is mandatory.
+    STANDING_EVALUATED_EVENT: NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP),
+        optional=False,
+        email_template=STANDING_RESULT_EMAIL,
+    ),
+    # Template 11: a reminder, so the email follows the student's preference.
+    EVALUATION_PERIOD_OPEN_EVENT: NotificationTypeSpec(
+        default_channels=(Channel.EMAIL, Channel.IN_APP),
+        locked_channels=(Channel.IN_APP,),
+        email_template=EVALUATION_OPEN_EMAIL,
     ),
     #: Sent to every Superadmin when the daily database backup fails
     #: (US-ADM-001). Not opt-outable: a silent backup failure is how a team

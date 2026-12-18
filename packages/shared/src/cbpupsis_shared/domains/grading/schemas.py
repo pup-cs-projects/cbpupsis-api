@@ -582,6 +582,15 @@ class IncompleteCompletionDecisionRequest(BaseModel):
     version: int | None = None
 
 
+class IncReminderRunResult(BaseModel):
+    """Summary of one daily INC deadline reminder pass."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    due: int
+    reminded: int
+
+
 class IncExpiryRunResult(BaseModel):
     """Summary returned by one idempotent daily INC expiry sweep."""
 

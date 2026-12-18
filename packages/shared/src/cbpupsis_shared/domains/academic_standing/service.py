@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.config import settings
+from cbpupsis_core.emails.layout import term_label
 from cbpupsis_core.events import Event
 from cbpupsis_core.exceptions import ForbiddenError
 from cbpupsis_core.logging import logged
@@ -28,6 +29,7 @@ from cbpupsis_shared.domains.academic_standing.constants import (
     STANDING_APPEAL_FILED_ACTION,
     STANDING_APPEAL_GRANTED_CONSEQUENCE,
     STANDING_CONSEQUENCES,
+    STANDING_EVALUATED_EVENT,
     STANDING_TIER_CHANGED_ACTION,
     WARNING_TIERS,
     StandingTier,
@@ -383,6 +385,27 @@ async def recompute_standing(
                     "deficiencyPercentage": str(deficiency_pct),
                 },
             )
+            if tier != StandingTier.GOOD:
+                # No marks or percentages: the email names the tier and what
+                # it means, and the details stay behind sign-in.
+                publish_transactional(
+                    db,
+                    Event(
+                        name=STANDING_EVALUATED_EVENT,
+                        payload={
+                            "user_id": str(student_id),
+                            "standing_id": str(record_id),
+                            "academic_term_id": str(term_id),
+                            "term": term_label(
+                                target_term.academic_year, target_term.semester
+                            ),
+                            "standing": tier.value,
+                            "unit_reduction": reduction,
+                            "consequence": consequence,
+                            "appealable": tier.value in APPEALABLE_STANDING_TIERS,
+                        },
+                    ),
+                )
 
     await grading.sync_term_standings(
         db,

@@ -18,6 +18,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.config import settings
+from cbpupsis_core.emails.layout import term_label
+from cbpupsis_core.events import Event
 from cbpupsis_shared.domains.academics import client as academics
 from cbpupsis_shared.domains.auth.exceptions import (
     InsufficientRoleError,
@@ -25,8 +27,12 @@ from cbpupsis_shared.domains.auth.exceptions import (
 )
 from cbpupsis_shared.domains.curriculum import client as curriculum
 from cbpupsis_shared.domains.enrollment import client as enrollment
+from cbpupsis_shared.domains.enrollment.constants import (
+    ACTIVE_COURSE_ENROLLMENT_STATUSES,
+)
 from cbpupsis_shared.domains.evaluations import repository
 from cbpupsis_shared.domains.evaluations.constants import (
+    EVALUATION_PERIOD_OPEN_EVENT,
     QUESTIONS,
     RATING_MAX,
     RATING_MIN,
@@ -49,6 +55,7 @@ from cbpupsis_shared.domains.evaluations.schemas import (
 )
 from cbpupsis_shared.domains.sections import client as sections
 from cbpupsis_shared.domains.users import client as users
+from cbpupsis_shared.outbox import publish_once
 
 _shuffler = secrets.SystemRandom()
 
@@ -337,3 +344,61 @@ async def admin_results(
         limit=limit,
         offset=offset,
     )
+
+
+async def notify_open_periods(
+    db: AsyncSession, *, as_of: datetime | None = None
+) -> int:
+    """Tell students with pending evaluations that a period is open. Commits.
+
+    Run daily. No endpoint opens a period (they are configured as data), so
+    the job finds every active period open at ``as_of`` and stages one
+    ``evaluations.period_open`` per student with at least one class left to
+    evaluate. :func:`publish_once` keys it by period and student, so a student
+    hears once per period however often the job runs. Returns how many were
+    staged.
+    """
+    now = _utc(as_of) if as_of is not None else _now()
+    staged = 0
+    for period in await repository.list_active_periods(db):
+        if not _is_open(period, now):
+            continue
+        enrolled = [
+            row
+            for row in await enrollment.list_term_course_enrollments(
+                db, period.academic_term_id
+            )
+            if row.status in ACTIVE_COURSE_ENROLLMENT_STATUSES
+        ]
+        evaluated = await repository.evaluated_pairs(
+            db, section_ids={row.section_id for row in enrolled}
+        )
+        pending: dict[uuid.UUID, set[uuid.UUID]] = {}
+        for row in enrolled:
+            if (row.student_id, row.section_id) not in evaluated:
+                pending.setdefault(row.student_id, set()).add(row.section_id)
+        if not pending:
+            continue
+        term = await academics.get_term_by_id(db, period.academic_term_id)
+        label = term_label(term.academic_year, term.semester) if term else None
+        for student_id in sorted(pending, key=str):
+            staged += int(
+                await publish_once(
+                    db,
+                    Event(
+                        name=EVALUATION_PERIOD_OPEN_EVENT,
+                        payload={
+                            "user_id": str(student_id),
+                            "period_id": str(period.id),
+                            "academic_term_id": str(period.academic_term_id),
+                            "term": label,
+                            "opens_at": _utc(period.start_date).isoformat(),
+                            "closes_at": _utc(period.end_date).isoformat(),
+                            "pending_count": len(pending[student_id]),
+                        },
+                    ),
+                    key=f"{EVALUATION_PERIOD_OPEN_EVENT}:{period.id}:{student_id}",
+                )
+            )
+    await db.commit()
+    return staged

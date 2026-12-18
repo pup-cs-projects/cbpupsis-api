@@ -32,6 +32,10 @@ INC_COMPLETION_REJECTED_ACTION = "grading.inc_completion_rejected"
 INC_EXPIRED_ACTION = "grading.inc_expired"
 INC_COMPLETION_DECIDED_EVENT = "grading.inc_completion_decided"
 INC_EXPIRED_EVENT = "grading.inc_expired"
+#: Published once per INC per threshold by the daily INC job (email template 9).
+INC_DEADLINE_REMINDER_EVENT = "grading.inc_deadline_reminder"
+#: Days before the completion deadline at which the student is reminded.
+INC_REMINDER_DAYS: tuple[int, ...] = (90, 30, 7)
 
 INC_EXPIRY_DAYS = 365
 ENROLLED_COURSE_STATUSES = frozenset(

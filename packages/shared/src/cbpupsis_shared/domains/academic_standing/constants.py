@@ -53,6 +53,9 @@ STANDING_TIER_CHANGED_ACTION = "academic_standing.tier_changed"
 STANDING_APPEAL_FILED_ACTION = "academic_standing.appeal_filed"
 STANDING_APPEAL_DECIDED_ACTION = "academic_standing.appeal_decided"
 STANDING_APPEAL_DECIDED_EVENT = "academic_standing.appeal_decided"
+#: Published by the term-close recompute when a student's tier changes to one
+#: other than Good Standing (email template 10).
+STANDING_EVALUATED_EVENT = "academic_standing.evaluated"
 
 STANDING_APPEAL_GRANTED_CONSEQUENCE = (
     "Standing appeal granted. The unit reduction and enrollment block for this "

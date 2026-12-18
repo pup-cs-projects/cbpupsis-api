@@ -36,10 +36,12 @@ PAYMENT_ID = "6f1d2c3b-0000-4000-8000-000000000004"
 ACCOUNT_ID = "6f1d2c3b-0000-4000-8000-000000000005"
 
 SUBJECTS = {
-    "grades_posted": "Grades posted for CS101",
-    "enrollment_confirmed": "Your enrollment is confirmed",
-    "payment_receipt": "Payment received",
-    "payment_overdue": "Your student account is overdue",
+    "grades_posted": "[CBPUPSIS] Official Grade Posted for CS101",
+    "enrollment_confirmed": (
+        "[CBPUPSIS] Enrollment Confirmed: Download Your Official CoR"
+    ),
+    "payment_receipt": "[CBPUPSIS] Payment Received",
+    "payment_overdue": "[CBPUPSIS] Your Student Account Is Overdue",
 }
 
 
