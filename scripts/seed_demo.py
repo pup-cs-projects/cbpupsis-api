@@ -6,7 +6,8 @@ used by the next. This script gives every demo account a known password, no
 forced change, and (for the roles that require MFA) one pre-enrolled TOTP seed
 that everyone adds to their authenticator app.
 
-Run it after ``seed_iam``, never against production::
+Run it after ``seed_iam``, never against production. The staging deploy runs it
+after every migration, so the accounts are reset on each staging release::
 
     uv run python -m scripts.seed_demo
     uv run python -m scripts.seed_demo --password 'SomethingElse123!'
@@ -19,6 +20,18 @@ Faculty
     employee id ``2026-00002-DM-0``, then a TOTP code.
 Admin (Registrar)
     ``demo-admin@example.com``, then a TOTP code.
+Admin (College Dean, CCIS)
+    ``demo-dean@example.com``, then a TOTP code. Scoped to the College of
+    Computer and Information Sciences.
+Admin (College Dean, CAF)
+    ``demo-dean-caf@example.com``, then a TOTP code. Scoped to the College of
+    Accountancy and Finance, the college of BSA, so a demo shift from BSCS to BSA
+    can be released by one Dean and accepted by the other.
+Admin (Department Chair, Computer Science)
+    ``demo-chair@example.com``, then a TOTP code. Scoped to the Computer
+    Science department (a Chair's scope is a department, never a college).
+Admin (Finance)
+    ``demo-finance@example.com``, then a TOTP code.
 Superadmin
     ``demo-superadmin@example.com``, then a TOTP code.
 
@@ -65,6 +78,14 @@ DEFAULT_PASSWORD = "DemoPassword123!"
 #: A fixed RFC 6238 Base32 seed, so every teammate's authenticator shows the
 #: same codes. Demo-only: it is in the repository, so it protects nothing.
 DEFAULT_TOTP_SECRET = "UB4LBXS3FTK3K25EM6UQHV7Z6V45H77O"
+
+CCIS = "College of Computer and Information Sciences"
+CAF = "College of Accountancy and Finance"
+
+#: Deploy environment names (``ENVIRONMENT_NAME`` in deploy.yml) that are
+#: production. Checked as well as ``settings.environment``, because the deploy
+#: migrate job does not set ``ENVIRONMENT`` for the scripts it runs.
+PRODUCTION_NAMES = frozenset({"prod", "production"})
 
 #: The program the demo student is attached to. Created when missing, because
 #: the curriculum domain has no write path yet.
@@ -125,6 +146,53 @@ ACCOUNTS: list[DemoAccount] = [
             role=AccountRole.admin_registrar,
         ),
     ),
+    DemoAccount(
+        label="Admin (College Dean, CCIS)",
+        email="demo-dean@example.com",
+        mfa=True,
+        account=AccountCreate(
+            first_name="Demo",
+            surname="Dean",
+            email="demo-dean@example.com",
+            role=AccountRole.admin_dean,
+            college=CCIS,
+        ),
+    ),
+    DemoAccount(
+        label="Admin (College Dean, CAF)",
+        email="demo-dean-caf@example.com",
+        mfa=True,
+        account=AccountCreate(
+            first_name="Demo",
+            surname="Dean CAF",
+            email="demo-dean-caf@example.com",
+            role=AccountRole.admin_dean,
+            college=CAF,
+        ),
+    ),
+    DemoAccount(
+        label="Admin (Department Chair, Computer Science)",
+        email="demo-chair@example.com",
+        mfa=True,
+        account=AccountCreate(
+            first_name="Demo",
+            surname="Chair",
+            email="demo-chair@example.com",
+            role=AccountRole.admin_chairperson,
+            department="Computer Science",
+        ),
+    ),
+    DemoAccount(
+        label="Admin (Finance)",
+        email="demo-finance@example.com",
+        mfa=True,
+        account=AccountCreate(
+            first_name="Demo",
+            surname="Finance",
+            email="demo-finance@example.com",
+            role=AccountRole.admin_finance,
+        ),
+    ),
     # Not an AccountRole: Superadmins are never created through the API.
     DemoAccount(
         label="Superadmin",
@@ -146,6 +214,7 @@ async def _ensure_program(session) -> None:
                 code=code,
                 name=name,
                 department=department,
+                college=CCIS,
                 total_units_required=units,
                 is_active=True,
             )
@@ -225,7 +294,8 @@ async def _reset_credentials(
 
 
 async def seed_demo(password: str, totp_secret: str) -> int:
-    if settings.environment == "production":
+    deploy_name = os.environ.get("ENVIRONMENT_NAME", "").strip().lower()
+    if settings.environment == "production" or deploy_name in PRODUCTION_NAMES:
         print("Refusing to seed shared demo accounts in production.", file=sys.stderr)
         return 1
     if len(password) < PASSWORD_MIN_LENGTH:
@@ -255,7 +325,7 @@ async def seed_demo(password: str, totp_secret: str) -> int:
             print(f"{'Created' if created else 'Reset'} {demo.label}: {demo.email}")
 
     print(f"\nPassword for every demo account: {password}")
-    print(f"TOTP seed (Faculty, Admin, Superadmin): {totp_secret}")
+    print(f"TOTP seed (Faculty, Admins, Superadmin): {totp_secret}")
     print(f"  {totp_provisioning_uri(totp_secret, 'demo@cbpupsis')}")
     return 0
 
