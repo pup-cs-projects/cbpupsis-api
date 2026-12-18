@@ -53,6 +53,10 @@ class Recipient:
 
     user_id: uuid.UUID
     email: str | None = None
+    #: The name an email greets ("Dear <name>,"); ``None`` for a neutral opening.
+    name: str | None = None
+    #: The portal role whose links an email carries; ``None`` uses the fallback.
+    role: str | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +71,10 @@ class RenderedNotification:
     title: str
     body: str
     payload: dict[str, object]
+    #: The email version: the house subject and the full letter (greeting,
+    #: details, sign-off). ``None`` falls back to the in-app title and body.
+    email_subject: str | None = None
+    email_body: str | None = None
 
 
 @runtime_checkable
@@ -186,7 +194,9 @@ class EmailChannel:
                 return
 
         sent = await send_email(
-            to=recipient.email, subject=message.title, body=message.body
+            to=recipient.email,
+            subject=message.email_subject or message.title,
+            body=message.email_body or message.body,
         )
         if not sent:
             raise EmailDeliveryError(recipient.email)

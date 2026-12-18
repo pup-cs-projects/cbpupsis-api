@@ -14,6 +14,7 @@ from cbpupsis_shared.domains.evaluations.service import (
     admin_results,
     faculty_section_results,
     list_student_evaluations,
+    notify_open_periods,
     submit_evaluation,
 )
 
@@ -26,5 +27,6 @@ __all__ = [
     "admin_results",
     "faculty_section_results",
     "list_student_evaluations",
+    "notify_open_periods",
     "submit_evaluation",
 ]

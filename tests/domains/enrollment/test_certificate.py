@@ -34,6 +34,7 @@ from cbpupsis_shared.domains.billing.assessment import AssessmentInputs
 from cbpupsis_shared.domains.enrollment import academic_verdict, certificate
 from cbpupsis_shared.domains.enrollment.certificate_security import crypt, token_hash
 from cbpupsis_shared.domains.enrollment.exceptions import CertificateUnavailable
+from cbpupsis_shared.domains.notifications import student_emails
 from main import app
 from tests.domains.schedule.helpers import NUMBER, PASSWORD, seed_schedule
 
@@ -710,8 +711,19 @@ async def test_ac_adm_004_2_only_the_first_cor_issue_publishes_officially_enroll
         )
     )
     assert len(rows) == 1
-    assert rows[0].payload == {
+    payload = rows[0].payload
+    assert {key: payload[key] for key in ("user_id", "enrollment_id", "term_id")} == {
         "user_id": str(setup.student_id),
         "enrollment_id": str(setup.enrollment_id),
         "term_id": str(setup.term_id),
     }
+    # Templates 6 and 13 read the CoR's own figures: term, units, and the
+    # stored assessment with the account balance (no blanket "100% free").
+    for key in ("term", "total_units", "amount_assessed", "net_payable", "balance"):
+        assert payload[key] is not None, key
+    subject, body = student_emails.TEMPLATES["tuition_assessment"].render(payload)
+    assert subject == "[CBPUPSIS] Tuition Assessment & Free Higher Education Ledger"
+    assert f"PHP {Decimal(payload['amount_assessed']):,.2f}" in body
+    subject, body = student_emails.TEMPLATES["enrollment_confirmed"].render(payload)
+    assert "Download Your Official CoR" in subject
+    assert payload["term"] in body

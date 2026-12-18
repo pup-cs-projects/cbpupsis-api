@@ -11,6 +11,10 @@ READ_ALL_FACULTY_EVALUATION = "ReadAllFacultyEvaluation"
 #: college. Registrar and Finance hold no ``ReadAllFacultyEvaluation``.
 RESULT_READER_POSITIONS = frozenset({"chairperson", "dean"})
 
+#: Published once per student per period by the daily evaluation job while a
+#: period is open (email template 11, "Faculty Evaluation Period is Now Open").
+EVALUATION_PERIOD_OPEN_EVENT = "evaluations.period_open"
+
 RATING_MIN = 1
 RATING_MAX = 5
 COMMENT_MAX_LENGTH = 2000

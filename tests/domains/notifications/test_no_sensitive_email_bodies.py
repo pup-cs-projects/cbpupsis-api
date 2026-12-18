@@ -2,9 +2,10 @@
 
 Every notification body can go out by email through Resend, a third-party
 processor under RA 10173 (BR-AUTH-007). Grades and birthdates never appear in
-any email. Balances and amounts appear only in the payment receipt and payment
-overdue emails, by product decision for US-ADM-004 (AC-ADM-004.3 and .4), and
-those go only to the student's own address.
+any email. Balances and amounts appear only in the billing emails (payment
+receipt, payment overdue, tuition assessment), by product decision for
+US-ADM-004 (AC-ADM-004.3 and .4) and the BA template set, and those go only to
+the student's own address.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import re
 
 import pytest
 
+from cbpupsis_core import emails
 from cbpupsis_core.events import Event
 from cbpupsis_shared.domains.notifications import student_emails
 from cbpupsis_shared.domains.notifications.constants import (
@@ -20,6 +22,7 @@ from cbpupsis_shared.domains.notifications.constants import (
     PAYMENT_OVERDUE_EMAIL,
     PAYMENT_RECEIPT_EMAIL,
     PAYMENT_SETTLED_EVENT,
+    TUITION_ASSESSMENT_EMAIL,
 )
 from cbpupsis_shared.domains.notifications.templates import MESSAGES_BY_EVENT, render
 
@@ -46,6 +49,19 @@ SENSITIVE_PAYLOAD = {
     "due_date": "2026-12-01",
     "state": "ENDORSED",
     "remarks": "Reviewed.",
+    # The fields the newer templates need, so every template renders.
+    "amount_assessed": "98765.43",
+    "subsidy_applied": "0.00",
+    "net_payable": "98765.43",
+    "amount_paid": "0.00",
+    "inc_id": "6f1d2c3b-0000-4000-8000-0000000000af",
+    "threshold_days": 30,
+    "days_left": 30,
+    "standing_id": "6f1d2c3b-0000-4000-8000-0000000000b0",
+    "standing": "Probation",
+    "gwa": "1.75",
+    "term_gpa": "1.75",
+    "deficiency_percentage": "1.75",
 }
 #: Never in any email.
 GRADE_AND_BIRTHDATE_VALUES = ("1.75", "2004-03-21")
@@ -55,7 +71,9 @@ MARK_PATTERN = re.compile(r"\b[1-5]\.\d{2}\b")
 
 #: The only notification types and student emails allowed to show money.
 AMOUNT_ALLOWED_NOTIFICATIONS = frozenset({PAYMENT_SETTLED_EVENT, ACCOUNT_OVERDUE_EVENT})
-AMOUNT_ALLOWED_EMAILS = frozenset({PAYMENT_RECEIPT_EMAIL, PAYMENT_OVERDUE_EMAIL})
+AMOUNT_ALLOWED_EMAILS = frozenset(
+    {PAYMENT_RECEIPT_EMAIL, PAYMENT_OVERDUE_EMAIL, TUITION_ASSESSMENT_EMAIL}
+)
 
 
 def _assert_clean(name: str, title: str, body: str, *, amounts_allowed: bool) -> None:
@@ -83,11 +101,46 @@ def test_rendered_body_has_no_grade_birthdate_or_unapproved_amount(
     )
 
 
+@pytest.mark.parametrize("event_name", sorted(MESSAGES_BY_EVENT))
+def test_email_version_has_no_grade_birthdate_or_unapproved_amount(
+    event_name: str,
+) -> None:
+    rendered = render(Event(event_name, dict(SENSITIVE_PAYLOAD)), name="Juan Dela Cruz")
+
+    assert rendered.email_subject is not None
+    assert rendered.email_body is not None
+    _assert_clean(
+        event_name,
+        rendered.email_subject,
+        rendered.email_body,
+        amounts_allowed=event_name in AMOUNT_ALLOWED_NOTIFICATIONS,
+    )
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: emails.verification_email("tok", role="student", name="Juan"),
+        lambda: emails.password_reset_email("tok", role="student", name="Juan"),
+        lambda: emails.password_changed_email(name="Juan", role="student"),
+        lambda: emails.account_locked_email(name="Juan", role="student"),
+        lambda: emails.mfa_enabled_email(name="Juan", role="faculty"),
+    ],
+)
+def test_account_emails_carry_no_mark(build) -> None:
+    subject, body = build()
+
+    assert not MARK_PATTERN.search(body)
+    assert not MARK_PATTERN.search(subject)
+
+
 @pytest.mark.parametrize("template", sorted(student_emails.TEMPLATES))
 def test_student_email_has_no_grade_birthdate_or_unapproved_amount(
     template: str,
 ) -> None:
-    subject, body = student_emails.TEMPLATES[template].render(dict(SENSITIVE_PAYLOAD))
+    subject, body = student_emails.TEMPLATES[template].render(
+        dict(SENSITIVE_PAYLOAD), name="Juan Dela Cruz"
+    )
 
     _assert_clean(
         template, subject, body, amounts_allowed=template in AMOUNT_ALLOWED_EMAILS

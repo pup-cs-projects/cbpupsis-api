@@ -34,6 +34,11 @@ from cbpupsis_shared.domains.users import service as users_service
 from cbpupsis_shared.outbox import add_receipt, already_delivered, lock_message
 
 
+def display_name(user: object) -> str | None:
+    """The name an email greets: the full name, else the display name."""
+    return getattr(user, "full_name", None) or getattr(user, "display_name", None)
+
+
 class ResetEmailDeliveryError(RuntimeError):
     """Opaque failure safe to store in the outbox's last_error column."""
 
@@ -64,7 +69,7 @@ async def deliver_reset_email_on(
         label=RESET_EMAIL,
         receipt="reset_email",
         render=lambda token, expires_at, user, role: emails.password_reset_email(
-            token, role=role, expires_at=expires_at
+            token, role=role, expires_at=expires_at, name=display_name(user)
         ),
         error=ResetEmailDeliveryError("Password reset email delivery failed"),
     )
@@ -90,7 +95,7 @@ async def deliver_verification_email_on(
         render=lambda token, expires_at, user, role: (
             None
             if user.email_verified_at is not None
-            else emails.verification_email(token, role=role)
+            else emails.verification_email(token, role=role, name=display_name(user))
         ),
         error=VerificationEmailDeliveryError("Verification email delivery failed"),
     )
@@ -205,12 +210,15 @@ async def deliver_temporary_password_email_on(
             current = await asyncio.to_thread(
                 verify_password, raw_password, user.password_hash
             )
+            if current:
+                subject, body = emails.welcome_email(
+                    raw_password,
+                    role=role,
+                    expires_at=expires_at,
+                    name=display_name(user),
+                )
             delivered = not current or await send_email(
-                to=user.email,
-                subject=emails.WELCOME_SUBJECT,
-                body=emails.welcome_email(
-                    raw_password, role=role, expires_at=expires_at
-                )[1],
+                to=user.email, subject=subject, body=body
             )
         except Exception:
             raise error from None

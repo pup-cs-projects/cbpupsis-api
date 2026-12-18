@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core import logged
 from cbpupsis_core.config import settings
+from cbpupsis_core.emails.layout import term_label
 from cbpupsis_core.events import Event
 from cbpupsis_core.exceptions import ConflictError, ForbiddenError, ValidationError
 from cbpupsis_shared.domains.academic_calendar import client as academic_calendar
@@ -1039,6 +1040,12 @@ async def list_student_overload_requests(
     )
 
 
+async def _term_label(db: AsyncSession, term_id: uuid.UUID) -> str | None:
+    """The term as an email names it: "First Semester, A.Y. 2026-2027"."""
+    term = await academics.get_academic_term(db, term_id)
+    return term_label(term.academic_year, term.semester) if term else None
+
+
 async def decide_overload_request(
     db: AsyncSession,
     *,
@@ -1114,6 +1121,10 @@ async def decide_overload_request(
                 "state": new_state,
                 "decision": decision,
                 "remarks": normalized_remarks,
+                "term": await _term_label(db, request_row.academic_term_id),
+                "requested_units": reads[0].requested_units,
+                "submitted_on": reads[0].created_at.isoformat(),
+                "reviewer_position": position,
             },
         ),
     )
@@ -1860,6 +1871,18 @@ async def _decide_add_drop_request(
                     "state": new_state,
                     "decision": decision,
                     "remarks": normalized_remarks,
+                    "term": await _term_label(db, request_row.academic_term_id),
+                    "reviewer_position": position,
+                    "courses": [
+                        {
+                            "action": "ADD"
+                            if course.tag == TAG_PENDING_ADD
+                            else "DROP",
+                            "course_code": course.course_code,
+                            "course_title": course.course_title,
+                        }
+                        for course in reads[0].courses
+                    ],
                 },
             ),
         )

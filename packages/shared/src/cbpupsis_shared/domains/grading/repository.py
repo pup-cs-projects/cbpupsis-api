@@ -730,6 +730,36 @@ async def list_overdue_inc_grades_for_update(
     )
 
 
+async def list_inc_grades_due_between(
+    db: AsyncSession, *, after: datetime, until: datetime
+) -> list[StudentGrade]:
+    """Return finalized INC rows whose deadline falls in ``(after, until]``.
+
+    SQL::
+
+        SELECT * FROM student_grades
+        WHERE NOT is_draft
+          AND is_locked
+          AND upper(final_grade) = 'INC'
+          AND inc_expires_at > :after
+          AND inc_expires_at <= :until
+        ORDER BY id;
+    """
+    return list(
+        await db.scalars(
+            select(StudentGrade)
+            .where(
+                StudentGrade.is_draft.is_(False),
+                StudentGrade.is_locked.is_(True),
+                func.upper(StudentGrade.final_grade) == "INC",
+                StudentGrade.inc_expires_at > after,
+                StudentGrade.inc_expires_at <= until,
+            )
+            .order_by(StudentGrade.id)
+        )
+    )
+
+
 async def list_published_marks_by_enrollment_ids(
     db: AsyncSession, ids: Collection[uuid.UUID]
 ) -> dict[uuid.UUID, str]:

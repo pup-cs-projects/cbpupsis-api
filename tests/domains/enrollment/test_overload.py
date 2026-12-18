@@ -43,6 +43,7 @@ from cbpupsis_shared.domains.enrollment.constants import (
 from cbpupsis_shared.domains.enrollment.service import assess_overload_eligibility
 from cbpupsis_shared.domains.iam import service as iam_service
 from cbpupsis_shared.domains.iam.constants import ADMIN_GROUP
+from cbpupsis_shared.domains.notifications import student_emails
 from cbpupsis_shared.domains.notifications.templates import render
 
 STUDENT_URL = "/api/v1/student/enrollment/overload"
@@ -427,6 +428,13 @@ async def test_ac_enrl_001_3_5_dean_decision_audit_and_notification(
     assert message.payload["remarks"] == remarks
     rendered = render(Event(name=message.event_name, payload=message.payload))
     assert remarks in rendered.body
+    # Email template 12 (overload petition resolution).
+    subject, body = student_emails.TEMPLATES["overload_result"].render(message.payload)
+    verdict = "Approved" if expected_state == OVERLOAD_APPROVED else "Rejected"
+    assert subject == f"[CBPUPSIS] Petition Resolution: Overload: {verdict}"
+    assert "- Reviewed by: College Dean" in body
+    assert "- Requested additional units:" in body
+    assert f'"{remarks}"' in body
 
 
 async def test_ac_enrl_001_3_approval_raises_eligibility_ceiling_to_35(

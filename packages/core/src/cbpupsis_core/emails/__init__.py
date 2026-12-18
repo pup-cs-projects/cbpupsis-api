@@ -25,6 +25,7 @@ what that costs.
 
 from __future__ import annotations
 
+from cbpupsis_core.emails import layout
 from cbpupsis_core.emails.sender import (
     ConsoleEmailSender,
     EmailDeliveryError,
@@ -35,10 +36,14 @@ from cbpupsis_core.emails.sender import (
     send_email,
 )
 from cbpupsis_core.emails.templates import (
+    MFA_ENABLED_SUBJECT,
     PASSWORD_CHANGED_SUBJECT,
     PASSWORD_RESET_SUBJECT,
     VERIFICATION_SUBJECT,
     WELCOME_SUBJECT,
+    account_locked_email,
+    account_locked_subject,
+    mfa_enabled_email,
     password_changed_email,
     password_reset_email,
     verification_email,
@@ -46,6 +51,7 @@ from cbpupsis_core.emails.templates import (
 )
 
 __all__ = [
+    "MFA_ENABLED_SUBJECT",
     "PASSWORD_CHANGED_SUBJECT",
     "PASSWORD_RESET_SUBJECT",
     "VERIFICATION_SUBJECT",
@@ -55,7 +61,11 @@ __all__ = [
     "EmailSender",
     "MailCatcherSender",
     "ResendEmailSender",
+    "account_locked_email",
+    "account_locked_subject",
     "get_email_sender",
+    "layout",
+    "mfa_enabled_email",
     "password_changed_email",
     "password_reset_email",
     "send_email",

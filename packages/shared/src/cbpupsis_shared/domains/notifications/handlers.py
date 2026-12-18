@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.events import Event
 from cbpupsis_database.session import AsyncSessionLocal
+from cbpupsis_shared.domains.auth import service as auth_service
 from cbpupsis_shared.domains.notifications import service
 from cbpupsis_shared.domains.notifications.channels import (
     Recipient,
@@ -60,8 +61,13 @@ async def deliver_event_on(
     except Exception:  # a missing user must not wedge the queue
         recipient = Recipient(user_id=user_id)
     else:
-        recipient = Recipient(user_id=user_id, email=user.email)
-    message = render(event)
+        recipient = Recipient(
+            user_id=user_id,
+            email=user.email,
+            name=user.full_name or user.display_name,
+            role=await auth_service.portal_role(db, user_id),
+        )
+    message = render(event, name=recipient.name, role=recipient.role)
 
     return await service.deliver(
         db, recipient=recipient, message=message, source_message_id=message_id
