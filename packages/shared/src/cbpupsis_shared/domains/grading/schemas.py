@@ -96,6 +96,10 @@ class GradeCourse(BaseModel):
     enrollment_id: uuid.UUID = Field(
         description="Course-enrollment ID for this attempt."
     )
+    section_id: uuid.UUID = Field(
+        description="Section the attempt was graded in; a grade appeal is filed "
+        "against this section."
+    )
     code: str = Field(description="Catalog course code.", examples=["COMP101"])
     title: str = Field(description="Catalog course title.")
     units: Decimal = Field(

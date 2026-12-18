@@ -4121,6 +4121,43 @@
         ]
       }
     },
+    "/api/v1/student/shift-requests/programs": {
+      "get": {
+        "tags": [
+          "student-shift-requests"
+        ],
+        "summary": "List Shift Target Programs",
+        "description": "List active programs, other than the student's own, open as targets.",
+        "operationId": "list_student_shift_target_programs",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShiftTargetProgramRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Student Shift Target Programs"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A live student bearer session is required."
+          },
+          "403": {
+            "description": "CreateShiftRequest permission is required."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/student/shift-requests/{request_id}": {
       "get": {
         "tags": [
@@ -18231,6 +18268,12 @@
             "title": "Enrollment Id",
             "description": "Course-enrollment ID for this attempt."
           },
+          "section_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Section Id",
+            "description": "Section the attempt was graded in; a grade appeal is filed against this section."
+          },
           "code": {
             "type": "string",
             "title": "Code",
@@ -18316,6 +18359,7 @@
         "required": [
           "course_id",
           "enrollment_id",
+          "section_id",
           "code",
           "title",
           "units",
@@ -23142,6 +23186,49 @@
         ],
         "title": "ShiftRequestRead",
         "description": "Canonical representation of a student shift request."
+      },
+      "ShiftTargetProgramRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Program code to send as targetProgramCode."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "department": {
+            "type": "string",
+            "title": "Department"
+          },
+          "college": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "College",
+            "description": "Owning college, or null when not recorded."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "department"
+        ],
+        "title": "ShiftTargetProgramRead",
+        "description": "An active program the signed-in student may name as a shift target."
       },
       "SignInAttemptRead": {
         "properties": {

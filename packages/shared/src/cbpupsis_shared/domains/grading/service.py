@@ -230,6 +230,7 @@ def _course(mark, section, course) -> GradeCourse:
     return GradeCourse(
         course_id=section.course_id,
         enrollment_id=mark.enrollment_item_id,
+        section_id=section.id,
         code=course.course_code,
         title=course.title,
         units=course.total_units,

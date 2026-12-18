@@ -558,6 +558,8 @@ async def test_ac_fac_001_2_finalize_locks_grades_and_shows_to_student(
     alice_grades = await client.get("/api/v1/student/grades", headers=alice_headers)
     assert alice_grades.status_code == 200, alice_grades.text
     assert alice_grades.json()["courses"][0]["final_grade"] == "1.25"
+    # The row carries its section so the student can file a grade appeal.
+    assert alice_grades.json()["courses"][0]["section_id"] == str(section_id)
     assert alice_grades.json()["academic_standing"] == "Good Standing"
     assert alice_grades.json()["standing_state"] == "evaluated"
 
