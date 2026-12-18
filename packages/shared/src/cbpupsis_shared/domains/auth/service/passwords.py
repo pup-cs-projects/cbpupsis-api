@@ -265,7 +265,13 @@ def stage_password_changed_notice(db: AsyncSession, user_id: uuid.UUID) -> None:
     """
     publish_transactional(
         db,
-        Event(name="auth.password_changed", payload={"user_id": str(user_id)}),
+        Event(
+            name="auth.password_changed",
+            payload={
+                "user_id": str(user_id),
+                "changed_at": datetime.now(UTC).isoformat(),
+            },
+        ),
     )
 
 

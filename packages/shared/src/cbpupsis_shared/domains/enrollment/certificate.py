@@ -12,6 +12,7 @@ from sqlalchemy.exc import DBAPIError
 
 from cbpupsis_core import logged
 from cbpupsis_core.config import settings
+from cbpupsis_core.emails.layout import term_label
 from cbpupsis_core.events import Event
 from cbpupsis_shared.domains.academics import client as academics
 from cbpupsis_shared.domains.audit import client as audit
@@ -234,6 +235,17 @@ async def _content(
     )
 
 
+def _balance(account) -> Decimal:
+    """The account's balance from its parts, never below zero (as billing does)."""
+    return max(
+        account.gross_amount
+        + account.late_penalty_amount
+        - account.fhe_subsidy_amount
+        - account.amount_paid,
+        Decimal(0),
+    )
+
+
 async def _create(
     db, enrollment, *, actor_id, client_ip, reissue=False, actor_role="student"
 ):
@@ -274,6 +286,12 @@ async def _create(
         occurred_at=issued_at,
     )
     if not reissue and old != "OFFICIALLY_ENROLLED":
+        # The enrollment confirmation and tuition assessment emails (templates
+        # 6 and 13) read the CoR's own figures, so the email and the CoR agree.
+        account = await billing.get_student_billing(
+            db, enrollment.student_id, enrollment.academic_term_id
+        )
+        assessment = stored.assessment
         publish_transactional(
             db,
             Event(
@@ -282,6 +300,22 @@ async def _create(
                     "user_id": str(enrollment.student_id),
                     "enrollment_id": str(enrollment.id),
                     "term_id": str(enrollment.academic_term_id),
+                    "term": term_label(dto.term.year, dto.term.semester),
+                    "student_number": dto.studentNumber,
+                    "program": dto.program,
+                    "total_units": str(dto.totalUnits),
+                    "amount_assessed": assessment.amountAssessed,
+                    "subsidy_applied": assessment.subsidyApplied,
+                    "net_payable": assessment.netPayable,
+                    "amount_paid": (
+                        f"{account.amount_paid:.2f}" if account is not None else None
+                    ),
+                    "balance": (
+                        f"{_balance(account):.2f}" if account is not None else None
+                    ),
+                    "due_date": (
+                        account.due_date.isoformat() if account is not None else None
+                    ),
                 },
             ),
         )

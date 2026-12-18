@@ -24,6 +24,7 @@ from cbpupsis_database.models.evaluations import (
     FacultyEvaluationTag,
 )
 from cbpupsis_database.models.iam import Group
+from cbpupsis_database.models.outbox import OutboxMessage
 from cbpupsis_database.models.sections import CourseSection
 from cbpupsis_database.models.users import AdminProfile, FacultyProfile, User
 from cbpupsis_shared.domains.auth.security import create_challenge_token
@@ -698,3 +699,46 @@ async def test_ac_form_001_mfa_required_on_every_endpoint(client, db, form):
         response = await client.request(method, path, headers=bearer(token), **payload)
         assert response.status_code == 401, (path, response.text)
         assert response.json()["code"] == "AUTH_MFA_REQUIRED", path
+
+
+# --- Email template 11: the period-open notice --------------------------------
+
+
+async def test_open_period_notifies_students_with_pending_evaluations_once(
+    db, form, drain_outbox, sent_emails
+):
+    """Students with a class left to evaluate hear once per period."""
+    await submit_all(db, form, 1, section_key="it")
+    for index in range(1, 6):
+        await evaluations.submit_evaluation(
+            db,
+            student_id=form["students"][index].id,
+            data=EvaluationSubmit(section_id=form["own"].id, ratings=ratings(4)),
+        )
+
+    # Student 0 still has "own"; students 1 to 5 are done.
+    assert await evaluations.notify_open_periods(db) == 1
+    assert await evaluations.notify_open_periods(db) == 0
+
+    [event] = list(
+        await db.scalars(
+            select(OutboxMessage).where(
+                OutboxMessage.event_name == "evaluations.period_open"
+            )
+        )
+    )
+    assert event.payload["user_id"] == str(form["students"][0].id)
+    assert event.payload["pending_count"] == 1
+
+    await drain_outbox()
+    [mail] = [m for m in sent_emails if "Faculty Evaluations" in m["subject"]]
+    assert mail["subject"] == "[CBPUPSIS] Action Required: Complete Faculty Evaluations"
+    assert mail["to"] == "evaluating.student0@example.com"
+    assert "1 classes" in mail["body"]
+    assert "/evaluations" in mail["body"]
+    assert "cryptographic" not in mail["body"].lower()
+
+
+async def test_closed_period_sends_no_notice(db, form):
+    later = datetime.now(UTC) + timedelta(days=30)
+    assert await evaluations.notify_open_periods(db, as_of=later) == 0

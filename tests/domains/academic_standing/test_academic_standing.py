@@ -53,6 +53,7 @@ from cbpupsis_shared.domains.academic_standing.constants import (
     READ_STANDING_APPEAL,
     STANDING_APPEAL_DECIDED_EVENT,
     STANDING_APPEAL_GRANTED_CONSEQUENCE,
+    STANDING_EVALUATED_EVENT,
     STANDING_TIER_CHANGED_ACTION,
     StandingTier,
 )
@@ -1900,3 +1901,47 @@ async def test_ac_acad_001_8_get_standing_applies_appeal_state(
     assert granted["consequence"] == STANDING_APPEAL_GRANTED_CONSEQUENCE
     # The stored computation itself is not rewritten.
     assert granted["deficiencyPercentage"] == "60.00"
+
+
+async def test_tier_change_emails_the_standing_once_without_marks(
+    db: AsyncSession, drain_outbox, sent_emails
+) -> None:
+    """Email template 10: a non-Good tier is emailed once, with no mark or pct."""
+    program, curriculum = await _make_program_and_curriculum(
+        db, code="BSCS", department="Computer Science", college="CCIS"
+    )
+    student = await _make_student(
+        db, number="2026-00091-MN-0", program=program, curriculum=curriculum
+    )
+    term, _ = await _two_terms(db)
+    await _grade_term(
+        db,
+        student=student,
+        term=term,
+        grades=[("9.0", "1.75"), ("3.0", "INC")],
+        prefix="EML",
+    )
+    await db.commit()
+
+    await recompute_standing(db, term.id)
+    await recompute_standing(db, term.id)
+
+    events = list(
+        await db.scalars(
+            select(OutboxMessage).where(
+                OutboxMessage.event_name == STANDING_EVALUATED_EVENT
+            )
+        )
+    )
+    assert len(events) == 1
+    assert events[0].payload["standing"] == StandingTier.WARNING_2.value
+    assert events[0].payload["appealable"] is True
+
+    await drain_outbox()
+    [mail] = [m for m in sent_emails if "Academic Standing" in m["subject"]]
+    assert mail["subject"] == (
+        "[CBPUPSIS] Academic Standing Evaluation: Warning Level 2"
+    )
+    assert "reduced by 3 units" in mail["body"]
+    for leaked in ("25.00", "1.75", "GPA"):
+        assert leaked not in mail["body"]

@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.config import settings
+from cbpupsis_core.emails.layout import term_label
 from cbpupsis_core.events import Event
 from cbpupsis_core.exceptions import ForbiddenError, ValidationError
 from cbpupsis_core.pagination import Page
@@ -41,8 +42,10 @@ from cbpupsis_shared.domains.grading.constants import (
     INC_COMPLETION_ENDORSED_ACTION,
     INC_COMPLETION_FILED_ACTION,
     INC_COMPLETION_REJECTED_ACTION,
+    INC_DEADLINE_REMINDER_EVENT,
     INC_EXPIRED_ACTION,
     INC_EXPIRED_EVENT,
+    INC_REMINDER_DAYS,
     INC_STATE_COMPLETED,
     INC_STATE_EXPIRED,
     INC_STATE_PENDING,
@@ -82,6 +85,7 @@ from cbpupsis_shared.domains.grading.schemas import (
     IncompleteCompletionRead,
     IncompleteCompletionSummaryRead,
     IncompleteGradeRead,
+    IncReminderRunResult,
     PostedGradeRead,
     SaveGradeDraftRequest,
     ScholasticStandingRead,
@@ -93,7 +97,7 @@ from cbpupsis_shared.domains.grading.schemas import (
 )
 from cbpupsis_shared.domains.sections import client as sections
 from cbpupsis_shared.domains.users import client as users
-from cbpupsis_shared.outbox import publish_transactional
+from cbpupsis_shared.outbox import publish_once, publish_transactional
 
 STANDING_TIERS: dict[str, tuple[int, str | None, bool]] = {
     "Good Standing": (0, None, False),
@@ -1253,6 +1257,7 @@ async def finalize_section_grades(
             },
         )
 
+        instructor_name = (await users.schedule_names(db, [faculty_id])).get(faculty_id)
         for membership in memberships:
             publish_transactional(
                 db,
@@ -1263,7 +1268,9 @@ async def finalize_section_grades(
                         "section_id": str(section.id),
                         "enrollment_id": str(membership.enrollment_id),
                         "course_code": course.course_code if course else None,
+                        "course_title": course.title if course else None,
                         "section_name": section.section_name,
+                        "instructor_name": instructor_name,
                         "finalized_at": now.isoformat(),
                     },
                 ),
@@ -2265,6 +2272,98 @@ async def expire_overdue_incompletes(
         converted=converted,
         skipped_duplicate_run=False,
     )
+
+
+def _inc_reminder_threshold(days_left: int) -> int | None:
+    """The most urgent reminder threshold ``days_left`` has reached, if any.
+
+    The smallest threshold at or above ``days_left``: a job that missed a day
+    still sends the reminder that matters now, never an older, larger one.
+    """
+    reached = [days for days in INC_REMINDER_DAYS if days_left <= days]
+    return min(reached) if reached and days_left > 0 else None
+
+
+async def remind_pending_incompletes(
+    db: AsyncSession, *, as_of: datetime | None = None
+) -> IncReminderRunResult:
+    """Stage the 90, 30, and 7 day INC deadline reminders that are due. Commits.
+
+    Run by the daily INC job before the expiry sweep. Each reminder is staged
+    with :func:`publish_once`, keyed by the INC and the threshold, so running
+    the job twice a day, or on consecutive days inside one threshold, sends
+    each reminder once. Days are counted in Asia/Manila calendar days.
+    """
+    now = utc(as_of) if as_of is not None else datetime.now(UTC)
+    manila = ZoneInfo("Asia/Manila")
+    today = now.astimezone(manila).date()
+    due = await repository.list_inc_grades_due_between(
+        db, after=now, until=now + timedelta(days=max(INC_REMINDER_DAYS) + 1)
+    )
+    reminders: list[tuple[object, int, int]] = []
+    for grade in due:
+        deadline = utc(grade.inc_expires_at)
+        days_left = (deadline.astimezone(manila).date() - today).days
+        threshold = _inc_reminder_threshold(days_left)
+        if threshold is not None:
+            reminders.append((grade, days_left, threshold))
+    if not reminders:
+        return IncReminderRunResult(due=len(due), reminded=0)
+
+    owners = await enrollment.get_enrollment_owners(
+        db, {grade.enrollment_item_id for grade, _, _ in reminders}
+    )
+    section_map = {
+        s.id: s
+        for s in await sections.record_sections(
+            db, {o.section_id for o in owners.values()}
+        )
+    }
+    course_map = {
+        c.id: c
+        for c in await curriculum.record_courses(
+            db, {s.course_id for s in section_map.values()}
+        )
+    }
+    term_map = {t.id: t for t in await academics.list_all_terms(db)}
+    names = await users.schedule_names(
+        db, [s.faculty_id for s in section_map.values() if s.faculty_id]
+    )
+    reminded = 0
+    for grade, days_left, threshold in reminders:
+        owner = owners.get(grade.enrollment_item_id)
+        if owner is None:
+            continue
+        section = section_map.get(owner.section_id)
+        course = course_map.get(section.course_id) if section is not None else None
+        term = term_map.get(owner.academic_term_id)
+        staged = await publish_once(
+            db,
+            Event(
+                name=INC_DEADLINE_REMINDER_EVENT,
+                payload={
+                    "user_id": str(owner.student_id),
+                    "inc_id": str(grade.id),
+                    "threshold_days": threshold,
+                    "days_left": days_left,
+                    "deadline": utc(grade.inc_expires_at).isoformat(),
+                    "course_code": course.course_code if course else None,
+                    "course_title": course.title if course else None,
+                    "term": (
+                        term_label(term.academic_year, term.semester) if term else None
+                    ),
+                    "instructor_name": (
+                        names.get(section.faculty_id)
+                        if section is not None and section.faculty_id
+                        else None
+                    ),
+                },
+            ),
+            key=f"{INC_DEADLINE_REMINDER_EVENT}:{grade.id}@{threshold}",
+        )
+        reminded += int(staged)
+    await db.commit()
+    return IncReminderRunResult(due=len(due), reminded=reminded)
 
 
 async def list_published_marks_for_enrollments(

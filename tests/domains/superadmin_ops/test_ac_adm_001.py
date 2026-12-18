@@ -589,7 +589,9 @@ async def test_ac_adm_001_9_failed_backup_alerts_every_superadmin_once(
     assert await db.scalar(select(func.count()).select_from(SystemBackup)) == 0
     await drain_outbox()
     alerts = [
-        m for m in sent_emails if m["subject"] == "Scheduled database backup failed"
+        m
+        for m in sent_emails
+        if m["subject"] == "[CBPUPSIS] Scheduled database backup failed"
     ]
     assert sorted(m["to"] for m in alerts) == sorted(
         [registered_user["email"], approver_user.email]
@@ -616,7 +618,9 @@ async def test_ac_adm_001_9_missing_storage_is_a_failure_that_alerts(
     assert result.status == "failed" and result.alerted
     assert "BACKUP_STORAGE_NOT_CONFIGURED" in (result.error or "")
     await drain_outbox()
-    assert [m["subject"] for m in sent_emails] == ["Scheduled database backup failed"]
+    assert [m["subject"] for m in sent_emails if "backup" in m["subject"]] == [
+        "[CBPUPSIS] Scheduled database backup failed"
+    ]
 
 
 # ---------- AC-ADM-001.10 ----------

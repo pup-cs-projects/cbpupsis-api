@@ -62,6 +62,26 @@ async def evaluated_section_ids(
     )
 
 
+async def evaluated_pairs(
+    db: AsyncSession, *, section_ids: Collection[uuid.UUID]
+) -> set[tuple[uuid.UUID, uuid.UUID]]:
+    """Read every (student, section) "already evaluated" mark for ``section_ids``.
+
+    SQL::
+
+        SELECT student_id, section_id FROM faculty_evaluation_tags
+        WHERE section_id IN (:section_ids);
+    """
+    if not section_ids:
+        return set()
+    rows = await db.execute(
+        select(FacultyEvaluationTag.student_id, FacultyEvaluationTag.section_id).where(
+            FacultyEvaluationTag.section_id.in_(section_ids)
+        )
+    )
+    return {(row[0], row[1]) for row in rows}
+
+
 def add_evaluated_mark(
     db: AsyncSession,
     *,

@@ -25,6 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.config import settings
+from cbpupsis_core.emails import WELCOME_SUBJECT
 from cbpupsis_database.models.audit import AuditEntry
 from cbpupsis_database.models.iam import Group, UserGroup
 from cbpupsis_database.models.outbox import OutboxMessage
@@ -386,7 +387,11 @@ class TestTemporaryPassword:
         faculty = await _create(client, creating, "faculty")
         admin = await _create(client, creating, "admin_finance")
         await drain_outbox()
-        by_address = {m["to"]: temporary_password_from(m) for m in sent_emails}
+        by_address = {
+            m["to"]: temporary_password_from(m)
+            for m in sent_emails
+            if m["subject"] == WELCOME_SUBJECT
+        }
 
         faculty_login = await client.post(
             "/api/v1/auth/faculty/login",
@@ -566,7 +571,11 @@ class TestThePasswordStaysSecret:
                 for message in (await db.scalars(select(OutboxMessage))).all()
             ]
             await drain_outbox()
-        [password] = [temporary_password_from(m) for m in sent_emails]
+        [password] = [
+            temporary_password_from(m)
+            for m in sent_emails
+            if m["subject"] == WELCOME_SUBJECT
+        ]
 
         assert password not in caplog.text
         assert all(password not in payload for payload in payloads)

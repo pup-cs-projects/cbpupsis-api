@@ -56,6 +56,7 @@ from cbpupsis_shared.domains.enrollment.constants import (
 )
 from cbpupsis_shared.domains.iam import service as iam_service
 from cbpupsis_shared.domains.iam.constants import ADMIN_GROUP
+from cbpupsis_shared.domains.notifications import student_emails
 from cbpupsis_shared.domains.notifications.templates import render
 
 STUDENT_URL = "/api/v1/student/enrollment/add-drop"
@@ -711,6 +712,14 @@ async def test_ac_enrl_004_4_decision_queues_notification(
     rendered = render(Event(name=msg.event_name, payload=msg.payload))
     assert "Add and drop request" in rendered.title
     assert remarks in rendered.body
+    # Email template 7: names the courses, the verdict, and the reviewer.
+    assert msg.payload["reviewer_position"] == "dean"
+    assert {c["action"] for c in msg.payload["courses"]} == {"ADD", "DROP"}
+    subject, body = student_emails.TEMPLATES["add_drop_result"].render(msg.payload)
+    assert subject == "[CBPUPSIS] Add/Drop Request Update: Approved"
+    assert "- Reviewed by: College Dean" in body
+    assert f'"{remarks}"' in body
+    assert "/enrollment/certificate" in body
 
 
 async def test_ac_enrl_004_5_reject_without_remarks_422(
