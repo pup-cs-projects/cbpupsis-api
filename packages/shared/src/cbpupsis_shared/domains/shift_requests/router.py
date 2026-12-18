@@ -14,6 +14,7 @@ from cbpupsis_shared.domains.shift_requests.schemas import (
     ShiftRequestCreate,
     ShiftRequestDecision,
     ShiftRequestRead,
+    ShiftTargetProgramRead,
 )
 
 
@@ -69,6 +70,23 @@ def build_student_router(student_guard) -> APIRouter:
     ) -> list[ShiftRequestRead]:
         """List shift requests filed by the signed-in student."""
         return await service.list_student_shift_requests(db, student_id=user.id)
+
+    # Declared before "/{request_id}" so "programs" is not read as an id.
+    @student_router.get(
+        "/programs",
+        response_model=list[ShiftTargetProgramRead],
+        operation_id="list_student_shift_target_programs",
+        responses={
+            401: {"description": "A live student bearer session is required."},
+            403: {"description": "CreateShiftRequest permission is required."},
+        },
+    )
+    async def list_shift_target_programs(
+        user=Depends(student_guard),
+        db: AsyncSession = Depends(get_db),
+    ) -> list[ShiftTargetProgramRead]:
+        """List active programs, other than the student's own, open as targets."""
+        return await service.list_shift_target_programs(db, student_id=user.id)
 
     @student_router.get(
         "/{request_id}",

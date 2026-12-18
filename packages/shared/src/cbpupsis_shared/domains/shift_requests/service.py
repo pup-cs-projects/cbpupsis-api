@@ -50,6 +50,7 @@ from cbpupsis_shared.domains.shift_requests.schemas import (
     ShiftRequestCreate,
     ShiftRequestDecision,
     ShiftRequestRead,
+    ShiftTargetProgramRead,
 )
 from cbpupsis_shared.domains.users import client as users_client
 from cbpupsis_shared.outbox import publish_transactional
@@ -129,6 +130,33 @@ async def _hydrate(db: AsyncSession, rows: list) -> list[ShiftRequestRead]:
             )
         )
     return items
+
+
+@logged("shift_requests.list_target_programs", fields=("student_id",))
+async def list_shift_target_programs(
+    db: AsyncSession, *, student_id: uuid.UUID
+) -> list[ShiftTargetProgramRead]:
+    """List the programs ``student_id`` may file a shift request into.
+
+    The same rule filing applies: the target must be an active program other
+    than the student's current one. Filing does not require another college,
+    so programs in the student's own college are listed too. Ordered by code.
+    """
+    profile = await users_client.get_student_profile(db, student_id)
+    if profile is None:
+        raise ResourceNotFoundError
+    programs = await curriculum_client.list_active_programs(db)
+    return [
+        ShiftTargetProgramRead(
+            id=program.id,
+            code=program.code,
+            name=program.name,
+            department=program.department,
+            college=program.college,
+        )
+        for program in programs
+        if program.id != profile.program_id
+    ]
 
 
 @logged("shift_requests.file", fields=("student_id",))

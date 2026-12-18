@@ -140,6 +140,30 @@ jobs:
           # only adds what is missing, so running it on every deploy is safe.
           uv run python -m scripts.seed_iam
 
+      - name: Reset the shared demo accounts (staging only)
+        # Teammates and the demo video sign in to staging with the shared demo
+        # accounts (scripts/seed_demo.py). Re-running the seed on every staging
+        # deploy creates any new account and resets passwords, TOTP, and
+        # lockouts. Never on prod: this step is skipped there, and the script
+        # also refuses when ENVIRONMENT_NAME names production.
+        if: needs.target.outputs.environment == 'staging'
+        env:
+          ENVIRONMENT_NAME: ${{ needs.target.outputs.environment }}
+        run: |
+          app=$(aws secretsmanager get-secret-value --secret-id "cbpupsis/$ENVIRONMENT_NAME/app" --query SecretString --output text)
+          while IFS= read -r value; do
+            [ -n "$value" ] && echo "::add-mask::$value"
+          done < <(jq -r '.[] | tostring' <<<"$app")
+
+          DATABASE_URL=$(jq -r '.DATABASE_URL' <<<"$app")
+          JWT_SECRET=$(jq -r '.JWT_SECRET' <<<"$app")
+          export DATABASE_URL JWT_SECRET
+          # The TOTP seed is encrypted with the key the APIs use to read it.
+          MFA_ENCRYPTION_KEY=$(jq -r '.MFA_ENCRYPTION_KEY // empty' <<<"$app")
+          if [ -n "$MFA_ENCRYPTION_KEY" ]; then export MFA_ENCRYPTION_KEY; fi
+
+          uv run python -m scripts.seed_demo
+
   build:
     name: Build ${{ matrix.app }}
     needs: [ci, target]

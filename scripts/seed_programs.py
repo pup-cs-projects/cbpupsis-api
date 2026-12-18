@@ -22,7 +22,9 @@ from cbpupsis_database.models.curriculum import Program
 from cbpupsis_database.session import AsyncSessionLocal
 
 #: (code, name, department, total units required). Codes are stored upper-cased
-#: because account creation matches them case-insensitively.
+#: because account creation matches them case-insensitively. The programs in
+#: other colleges match migration ``s6_shift_target_programs``, so a student
+#: always has a shift target on a fresh database too.
 PROGRAMS: list[tuple[str, str, str, Decimal]] = [
     (
         "BSCS",
@@ -36,11 +38,48 @@ PROGRAMS: list[tuple[str, str, str, Decimal]] = [
         "Information Technology",
         Decimal("156.0"),
     ),
+    (
+        "BSA",
+        "Bachelor of Science in Accountancy",
+        "Accountancy",
+        Decimal("176.0"),
+    ),
+    (
+        "BSBA-MM",
+        "Bachelor of Science in Business Administration major in Marketing Management",
+        "Marketing Management",
+        Decimal("153.0"),
+    ),
+    (
+        "BSCE",
+        "Bachelor of Science in Civil Engineering",
+        "Civil Engineering",
+        Decimal("192.0"),
+    ),
+    (
+        "BSPSY",
+        "Bachelor of Science in Psychology",
+        "Psychology",
+        Decimal("152.0"),
+    ),
+    (
+        "BSED-ENG",
+        "Bachelor of Secondary Education major in English",
+        "English",
+        Decimal("165.0"),
+    ),
 ]
 
+#: Full college names, because a College Dean's scope compares the Dean's
+#: college with the program's college exactly.
 PROGRAM_COLLEGES: dict[str, str] = {
-    "BSCS": "CCIS",
-    "BSIT": "CCIS",
+    "BSCS": "College of Computer and Information Sciences",
+    "BSIT": "College of Computer and Information Sciences",
+    "BSA": "College of Accountancy and Finance",
+    "BSBA-MM": "College of Business Administration",
+    "BSCE": "College of Engineering",
+    "BSPSY": "College of Social Sciences and Development",
+    "BSED-ENG": "College of Education",
 }
 
 

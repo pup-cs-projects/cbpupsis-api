@@ -333,6 +333,40 @@ async def test_ac_form_004_1_student_files_valid_shift_request(
     assert read_resp.json()["state"] == "PENDING_RELEASE"
 
 
+async def test_student_lists_active_target_programs_except_own(
+    client: AsyncClient, db: AsyncSession, shift_env: dict[str, object]
+) -> None:
+    db.add(
+        Program(
+            code="BSOLD",
+            name="Bachelor of Science in a Closed Program",
+            department="Closed",
+            college="CBA",
+            total_units_required=Decimal("140.0"),
+            is_active=False,
+        )
+    )
+    await db.flush()
+
+    resp = await client.get(
+        f"{STUDENT_SHIFT}/programs", headers=shift_env["student_a_headers"]
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    # Own program (BSCS) and inactive programs are left out; sorted by code.
+    assert [row["code"] for row in body] == ["BSBA", "BSCE"]
+    assert body[0] == {
+        "id": str(shift_env["prog_b"].id),
+        "code": "BSBA",
+        "name": "Bachelor of Science in Business Administration",
+        "department": "Management",
+        "college": "CBA",
+    }
+
+    anonymous = await client.get(f"{STUDENT_SHIFT}/programs")
+    assert anonymous.status_code == 401
+
+
 async def test_ac_form_004_2_refuses_hold_open_duplicate_and_unknown_program(
     client: AsyncClient, db: AsyncSession, shift_env: dict[str, object]
 ) -> None:
