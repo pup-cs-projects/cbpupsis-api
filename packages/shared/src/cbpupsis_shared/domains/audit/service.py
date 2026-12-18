@@ -361,6 +361,12 @@ async def list_student_recent_activity(
 
     for entry in audit_entries:
         action = entry.action.lower()
+        payload = entry.payload or {}
+        if "password" in action and (
+            "requested" in action or payload.get("outcome", "success") != "success"
+        ):
+            # A reset request or a failed attempt changed nothing: no activity row.
+            continue
         if "enrollment" in action:
             act_type = "ENROLLMENT_SUBMITTED"
             severity = "SUCCESS"
@@ -374,7 +380,7 @@ async def list_student_recent_activity(
         elif "password" in action:
             act_type = "PASSWORD_CHANGED"
             severity = "INFO"
-            desc = "Password was changed."
+            desc = "Password changed successfully."
         elif "profile" in action:
             act_type = "PROFILE_UPDATED"
             severity = "INFO"
@@ -406,5 +412,13 @@ async def list_student_recent_activity(
             )
         )
 
-    combined.sort(key=lambda x: x[0], reverse=True)
+    # auth_audit_logs.created_at is a naive UTC partition key on PostgreSQL,
+    # audit_entries.occurred_at is aware: compare both as aware UTC, or the
+    # sort raises TypeError and the dashboard drops the whole panel.
+    combined.sort(key=lambda x: _as_aware_utc(x[0]), reverse=True)
     return [item[1] for item in combined[:limit]]
+
+
+def _as_aware_utc(value: datetime) -> datetime:
+    """Read a naive stored timestamp as UTC, as ``render_in_utc8`` does."""
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value

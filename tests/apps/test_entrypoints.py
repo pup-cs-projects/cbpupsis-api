@@ -45,12 +45,22 @@ EXPECTED_PREFIXES: dict[str, set[str]] = {
         "auth",
         "users",
         "notifications",
+        "academic-calendar",
         "items",
         "student",
         "public",
     },
-    "faculty": {"auth", "users", "notifications", "faculty"},
-    "admin": {"auth", "users", "notifications", "admin", "superadmin", "iam", "audit"},
+    "faculty": {"auth", "users", "notifications", "academic-calendar", "faculty"},
+    "admin": {
+        "auth",
+        "users",
+        "notifications",
+        "academic-calendar",
+        "admin",
+        "superadmin",
+        "iam",
+        "audit",
+    },
 }
 
 
@@ -101,6 +111,13 @@ def test_student_records_have_one_public_route_per_operation(app: FastAPI) -> No
         ("patch", "/api/v1/student/profile/emergency-contacts/{contact_id}"),
         ("delete", "/api/v1/student/profile/emergency-contacts/{contact_id}"),
         ("get", "/api/v1/student/dashboard"),
+        ("get", "/api/v1/student/standing"),
+        ("get", "/api/v1/student/standing-appeals"),
+        ("post", "/api/v1/student/standing-appeals"),
+        ("get", "/api/v1/student/standing-appeals/{appealId}"),
+        ("post", "/api/v1/student/grade-appeals"),
+        ("get", "/api/v1/student/grade-appeals/{appealId}"),
+        ("get", "/api/v1/student/petitions"),
         ("get", "/api/v1/student/enrollment/eligibility"),
         ("get", "/api/v1/student/me/dashboard"),
         ("get", "/api/v1/student/{student_id}/dashboard"),
@@ -111,6 +128,8 @@ def test_student_records_have_one_public_route_per_operation(app: FastAPI) -> No
         ("get", "/api/v1/student/enrollment/available-courses"),
         ("post", "/api/v1/student/enrollment/submit"),
         ("post", "/api/v1/student/enrollment/overload"),
+        ("get", "/api/v1/student/evaluations"),
+        ("post", "/api/v1/student/evaluations"),
         ("post", "/api/v1/student/payments"),
         ("get", "/api/v1/student/payments/{payment_id}"),
         ("get", "/api/v1/student/payments/{payment_id}/receipt"),
@@ -121,6 +140,14 @@ def test_student_records_have_one_public_route_per_operation(app: FastAPI) -> No
         ("post", "/api/v1/student/schedule/google-calendar/authorization"),
         ("post", "/api/v1/student/schedule/google-calendar/callback"),
         ("post", "/api/v1/student/schedule/google-calendar/sync"),
+        ("post", "/api/v1/student/records-requests"),
+        ("get", "/api/v1/student/records-requests"),
+        ("get", "/api/v1/student/records-requests/{requestId}"),
+        ("get", "/api/v1/student/records-requests/{requestId}/document"),
+        ("post", "/api/v1/student/shift-requests"),
+        ("get", "/api/v1/student/shift-requests"),
+        ("get", "/api/v1/student/shift-requests/programs"),
+        ("get", "/api/v1/student/shift-requests/{request_id}"),
     }
 
 
@@ -356,8 +383,12 @@ def test_the_guard_finds_the_admin_apps_superadmin_routes() -> None:
     for expected in (
         "POST /admin/users",
         "GET /admin/users",
+        "GET /admin/users/export",
         "POST /admin/users/{user_id}/deactivate",
         "POST /admin/users/{user_id}/reissue-temporary-password",
         "POST /admin/users/import",
+        "GET /superadmin/monitoring/summary",
+        "GET /superadmin/monitoring/errors",
+        "GET /superadmin/monitoring/alerts",
     ):
         assert expected in found, expected

@@ -180,6 +180,20 @@ async def list_record_sections(db: AsyncSession, ids: Collection[uuid.UUID]):
     )
 
 
+async def list_term_sections(db: AsyncSession, term_id: uuid.UUID):
+    """Read all course sections belonging to one academic term.
+
+    SQL::
+
+        SELECT * FROM course_sections WHERE academic_term_id = :term_id;
+    """
+    return list(
+        await db.scalars(
+            select(CourseSection).where(CourseSection.academic_term_id == term_id)
+        )
+    )
+
+
 async def get_course_section(
     db: AsyncSession, section_id: uuid.UUID
 ) -> CourseSection | None:
@@ -193,31 +207,66 @@ async def get_course_section(
 
 
 async def list_course_sections_for_faculty(
-    db: AsyncSession, faculty_id: uuid.UUID, *, limit: int, offset: int
+    db: AsyncSession,
+    faculty_id: uuid.UUID,
+    *,
+    limit: int,
+    offset: int,
+    academic_term_id: uuid.UUID | None = None,
 ) -> tuple[list[CourseSection], int]:
     """Return one page of a faculty member's sections and the total count.
 
     SQL::
 
-        SELECT count(*) FROM course_sections WHERE faculty_id = :faculty_id;
+        SELECT count(*) FROM course_sections
+        WHERE faculty_id = :faculty_id
+          [AND academic_term_id = :academic_term_id];
 
-        SELECT * FROM course_sections WHERE faculty_id = :faculty_id
+        SELECT * FROM course_sections
+        WHERE faculty_id = :faculty_id
+          [AND academic_term_id = :academic_term_id]
         ORDER BY section_name, id
         LIMIT :limit OFFSET :offset
     """
+    conditions = [CourseSection.faculty_id == faculty_id]
+    if academic_term_id is not None:
+        conditions.append(CourseSection.academic_term_id == academic_term_id)
     total = await db.scalar(
-        select(func.count())
-        .select_from(CourseSection)
-        .where(CourseSection.faculty_id == faculty_id)
+        select(func.count()).select_from(CourseSection).where(*conditions)
     )
     result = await db.scalars(
         select(CourseSection)
-        .where(CourseSection.faculty_id == faculty_id)
+        .where(*conditions)
         .order_by(CourseSection.section_name, CourseSection.id)
         .limit(limit)
         .offset(offset)
     )
     return list(result.all()), total or 0
+
+
+async def list_schedules_for_sections(
+    db: AsyncSession, section_ids: Collection[uuid.UUID]
+) -> list[SectionSchedule]:
+    """Read the weekly meetings of a bounded set of sections.
+
+    SQL::
+
+        SELECT * FROM section_schedules WHERE section_id IN (:section_ids)
+        ORDER BY section_id, day_of_week, start_time, id;
+    """
+    if not section_ids:
+        return []
+    result = await db.scalars(
+        select(SectionSchedule)
+        .where(SectionSchedule.section_id.in_(list(section_ids)))
+        .order_by(
+            SectionSchedule.section_id,
+            SectionSchedule.day_of_week,
+            SectionSchedule.start_time,
+            SectionSchedule.id,
+        )
+    )
+    return list(result.all())
 
 
 async def list_all_course_sections_for_faculty(

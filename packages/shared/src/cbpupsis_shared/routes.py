@@ -8,6 +8,9 @@ IAM and audit routers are shared code but only the admin app serves them.
 from __future__ import annotations
 
 from cbpupsis_shared.application import RouterMount
+from cbpupsis_shared.domains.academic_calendar.router import (
+    router as academic_calendar_router,
+)
 from cbpupsis_shared.domains.audit.router import router as audit_router
 from cbpupsis_shared.domains.auth.router import router as auth_router
 from cbpupsis_shared.domains.iam.router import router as iam_router
@@ -26,7 +29,12 @@ NOTIFICATIONS = RouterMount(notifications_router, "/notifications", "notificatio
 IAM = RouterMount(iam_router, "/iam", "iam")
 AUDIT = RouterMount(audit_router, "/audit", "audit")
 REPORTS = RouterMount(reports_router, "/admin/reports", "admin-reports")
+#: The current and next term's calendar, for every signed-in role.
+ACADEMIC_CALENDAR = RouterMount(
+    academic_calendar_router, "/academic-calendar", "academic-calendar"
+)
 
 #: Served by every app: your account recovery and password change, your own
-#: profile, your own notifications. Never anything another role administers.
-COMMON_MOUNTS: tuple[RouterMount, ...] = (AUTH, USERS, NOTIFICATIONS)
+#: profile, your own notifications, the academic calendar. Never anything another
+#: role administers.
+COMMON_MOUNTS: tuple[RouterMount, ...] = (AUTH, USERS, NOTIFICATIONS, ACADEMIC_CALENDAR)

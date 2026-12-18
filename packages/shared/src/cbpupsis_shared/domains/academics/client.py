@@ -12,34 +12,47 @@ from cbpupsis_shared.domains.academics.schemas import (
     AcademicEventRead,
     AcademicPeriodRead,
     AcademicTermRead,
+    HolidayRead,
 )
 from cbpupsis_shared.domains.academics.service import (
     correction_window_terms,
+    create_term,
     holidays,
+    next_term,
     record_terms,
     resolve_term,
+    update_term,
 )
 
 __all__ = [
     "AcademicEventRead",
     "AcademicPeriodRead",
     "AcademicTermRead",
+    "HolidayRead",
     "correction_window_terms",
+    "create_term",
     "get_academic_term",
     "get_current_term",
+    "get_next_term",
     "get_term",
     "get_term_by_id",
     "get_term_periods",
     "holidays",
     "list_all_terms",
     "list_upcoming_events",
+    "next_term",
     "record_terms",
     "resolve_term",
+    "update_term",
 ]
 
 
 async def get_current_term(db: AsyncSession) -> AcademicTermRead | None:
     return await service.get_current_term(db)
+
+
+async def get_next_term(db: AsyncSession) -> AcademicTermRead | None:
+    return await service.get_next_term(db)
 
 
 async def list_all_terms(db: AsyncSession) -> list[AcademicTermRead]:

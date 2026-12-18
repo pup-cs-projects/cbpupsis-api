@@ -34,11 +34,12 @@ from cbpupsis_shared.domains.sections.schemas import (
     AdminSectionCreate,
     AdminSectionRead,
     AdminSectionUpdate,
-    CourseSectionRead,
     CourseSectionRosterRead,
     EnrollmentStatus,
     FacultyCourseAttemptRead,
     FacultyPrerequisiteRecordRead,
+    FacultySectionListItem,
+    FacultySectionMeetingRead,
     FacultyStudentRead,
     FacultyStudentRecordRead,
     GradeStatus,
@@ -59,6 +60,15 @@ async def record_sections(db: AsyncSession, ids: Collection[uuid.UUID]):
     return [
         RecordSection.model_validate(row)
         for row in await repository.list_record_sections(db, ids)
+    ]
+
+
+async def list_term_sections(
+    db: AsyncSession, term_id: uuid.UUID
+) -> list[RecordSection]:
+    return [
+        RecordSection.model_validate(row)
+        for row in await repository.list_term_sections(db, term_id)
     ]
 
 
@@ -145,17 +155,67 @@ async def lock_for_enrollment(
 
 
 async def list_own_sections(
-    db: AsyncSession, *, faculty_id: uuid.UUID, limit: int, offset: int
-) -> Page[CourseSectionRead]:
-    """Return a page of the caller's own sections."""
+    db: AsyncSession,
+    *,
+    faculty_id: uuid.UUID,
+    limit: int,
+    offset: int,
+    term_id: uuid.UUID | None = None,
+) -> Page[FacultySectionListItem]:
+    """Return a page of the caller's own sections for one term.
+
+    Without ``term_id`` the current term is used; with no current term the page
+    is empty. An unknown ``term_id`` is a 404.
+    """
+    if term_id is None:
+        term = await academics_client.get_current_term(db)
+    else:
+        term = await academics_client.get_academic_term(db, term_id)
+        if term is None:
+            raise ResourceNotFoundError
+    if term is None:
+        return Page[FacultySectionListItem](
+            items=[], total=0, limit=limit, offset=offset
+        )
     rows, total = await repository.list_course_sections_for_faculty(
-        db, faculty_id, limit=limit, offset=offset
+        db, faculty_id, limit=limit, offset=offset, academic_term_id=term.id
     )
-    return Page[CourseSectionRead](
-        items=[CourseSectionRead.model_validate(row) for row in rows],
-        total=total,
-        limit=limit,
-        offset=offset,
+    section_ids = [row.id for row in rows]
+    courses = {
+        course.id: course
+        for course in await curriculum_client.schedule_courses(
+            db, list({row.course_id for row in rows})
+        )
+    }
+    meetings: dict[uuid.UUID, list[FacultySectionMeetingRead]] = {}
+    for slot in await repository.list_schedules_for_sections(db, section_ids):
+        meetings.setdefault(slot.section_id, []).append(
+            FacultySectionMeetingRead(
+                day=slot.day_of_week,
+                start=slot.start_time,
+                end=slot.end_time,
+                room=slot.room,
+            )
+        )
+    enrolled = await enrollment_client.count_enrolled_by_section(db, section_ids)
+    items = []
+    for row in rows:
+        course = courses.get(row.course_id)
+        items.append(
+            FacultySectionListItem(
+                id=row.id,
+                course_code=course.course_code if course else "",
+                course_title=course.title if course else "",
+                section_name=row.section_name,
+                term_id=row.academic_term_id,
+                meetings=meetings.get(row.id, []),
+                capacity=row.capacity,
+                enrolled_count=enrolled.get(row.id, 0),
+                status=row.status,
+            )
+        )
+    return Page[FacultySectionListItem](
+        items=items, total=total, limit=limit, offset=offset
     )
 
 

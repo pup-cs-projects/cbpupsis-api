@@ -23,9 +23,9 @@ where a server-generated id is needed before the transaction ends.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import Select, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_database.models.iam import (
@@ -285,6 +285,73 @@ async def is_user_in_group_named(
         .limit(1)
     )
     return result is not None
+
+
+async def list_group_member_ids(db: AsyncSession, group_name: str) -> list[uuid.UUID]:
+    """Return the ids of every member of the group named ``group_name``.
+
+    SQL::
+
+        SELECT user_groups.user_id
+        FROM user_groups
+        JOIN groups ON groups.id = user_groups.group_id
+        WHERE groups.name = :name_1
+        ORDER BY user_groups.user_id
+    """
+    return list(
+        await db.scalars(
+            select(UserGroup.user_id)
+            .join(Group, Group.id == UserGroup.group_id)
+            .where(Group.name == group_name)
+            .order_by(UserGroup.user_id)
+        )
+    )
+
+
+def group_members_query(group_names: Collection[str]) -> Select:
+    """Build, without running, the ids of every member of any of ``group_names``.
+
+    Returned unexecuted so another domain's repository can use it as an
+    ``IN (subquery)`` filter: the user list filters by role through it without
+    loading every member id into memory.
+
+    SQL::
+
+        SELECT user_groups.user_id
+        FROM user_groups
+        JOIN groups ON groups.id = user_groups.group_id
+        WHERE groups.name IN (:names)
+    """
+    return (
+        select(UserGroup.user_id)
+        .join(Group, Group.id == UserGroup.group_id)
+        .where(Group.name.in_(list(group_names)))
+    )
+
+
+async def list_group_names_for_users(
+    db: AsyncSession, user_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, set[str]]:
+    """Return the group names of each user in ``user_ids``; absent means none.
+
+    SQL::
+
+        SELECT user_groups.user_id, groups.name
+        FROM user_groups
+        JOIN groups ON groups.id = user_groups.group_id
+        WHERE user_groups.user_id IN (:user_ids)
+    """
+    names: dict[uuid.UUID, set[str]] = {}
+    if not user_ids:
+        return names
+    rows = await db.execute(
+        select(UserGroup.user_id, Group.name)
+        .join(Group, Group.id == UserGroup.group_id)
+        .where(UserGroup.user_id.in_(list(user_ids)))
+    )
+    for user_id, name in rows:
+        names.setdefault(user_id, set()).add(name)
+    return names
 
 
 async def is_user_in_any_group_named(

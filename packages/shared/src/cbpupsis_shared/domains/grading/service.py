@@ -6,7 +6,7 @@ import math
 import re
 import uuid
 from collections.abc import Collection
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core.config import settings
+from cbpupsis_core.emails.layout import term_label
 from cbpupsis_core.events import Event
 from cbpupsis_core.exceptions import ForbiddenError, ValidationError
 from cbpupsis_core.pagination import Page
@@ -41,8 +42,10 @@ from cbpupsis_shared.domains.grading.constants import (
     INC_COMPLETION_ENDORSED_ACTION,
     INC_COMPLETION_FILED_ACTION,
     INC_COMPLETION_REJECTED_ACTION,
+    INC_DEADLINE_REMINDER_EVENT,
     INC_EXPIRED_ACTION,
     INC_EXPIRED_EVENT,
+    INC_REMINDER_DAYS,
     INC_STATE_COMPLETED,
     INC_STATE_EXPIRED,
     INC_STATE_PENDING,
@@ -82,6 +85,8 @@ from cbpupsis_shared.domains.grading.schemas import (
     IncompleteCompletionRead,
     IncompleteCompletionSummaryRead,
     IncompleteGradeRead,
+    IncReminderRunResult,
+    PostedGradeRead,
     SaveGradeDraftRequest,
     ScholasticStandingRead,
     SectionGradeEntryRead,
@@ -92,7 +97,7 @@ from cbpupsis_shared.domains.grading.schemas import (
 )
 from cbpupsis_shared.domains.sections import client as sections
 from cbpupsis_shared.domains.users import client as users
-from cbpupsis_shared.outbox import publish_transactional
+from cbpupsis_shared.outbox import publish_once, publish_transactional
 
 STANDING_TIERS: dict[str, tuple[int, str | None, bool]] = {
     "Good Standing": (0, None, False),
@@ -225,6 +230,7 @@ def _course(mark, section, course) -> GradeCourse:
     return GradeCourse(
         course_id=section.course_id,
         enrollment_id=mark.enrollment_item_id,
+        section_id=section.id,
         code=course.course_code,
         title=course.title,
         units=course.total_units,
@@ -441,6 +447,20 @@ def _utc8_iso(value: datetime) -> str:
 
 def _inc_deadline_for(submitted_at: datetime) -> datetime:
     return utc(submitted_at) + timedelta(days=settings.inc_completion_days)
+
+
+_MANILA = ZoneInfo("Asia/Manila")
+
+
+def _chosen_inc_deadline(chosen: date, now: datetime) -> datetime | None:
+    """End of the chosen Manila day, capped at the limit; None when out of range."""
+    limit = _inc_deadline_for(now)
+    if chosen < utc(now).astimezone(_MANILA).date():
+        return None
+    if chosen > limit.astimezone(_MANILA).date():
+        return None
+    end_of_day = datetime.combine(chosen, time(23, 59, 59), tzinfo=_MANILA)
+    return min(utc(end_of_day), limit)
 
 
 def _is_enrolled(status: str) -> bool:
@@ -845,6 +865,7 @@ async def save_section_grade_draft(
         mismatch_errors: list[dict[str, object]] = []
         seen_enrollments: set[uuid.UUID] = set()
         normalized_items: list[tuple[object, object, dict[str, object]]] = []
+        chosen_deadlines: dict[uuid.UUID, datetime] = {}
 
         for idx, item in enumerate(payload.grades):
             target, target_error = _resolve_target_membership(
@@ -927,6 +948,21 @@ async def save_section_grade_draft(
                 updates["remarks"] = (
                     item.remarks.strip() if item.remarks is not None else None
                 )
+            chosen = getattr(item, "completion_deadline", None)
+            if chosen is not None:
+                deadline = _chosen_inc_deadline(chosen, now)
+                if deadline is None:
+                    row_errors.append(
+                        {
+                            **row_meta,
+                            "field": "completionDeadline",
+                            "value": chosen.isoformat(),
+                            "message": "Choose a completion deadline from today up "
+                            "to one year from today.",
+                        }
+                    )
+                    continue
+                chosen_deadlines[target.enrollment_id] = deadline
             normalized_items.append((target, item, updates))
 
         if mismatch_errors:
@@ -963,7 +999,9 @@ async def save_section_grade_draft(
                     updated_at=now,
                 )
                 if updates.get("final_grade") == "INC":
-                    row.inc_expires_at = _inc_deadline_for(now)
+                    row.inc_expires_at = chosen_deadlines.get(
+                        target.enrollment_id, _inc_deadline_for(now)
+                    )
                     row.completion_status = INC_STATE_PENDING
                 grades_by_enrollment[target.enrollment_id] = row
             else:
@@ -973,7 +1011,9 @@ async def save_section_grade_draft(
                 row.is_locked = False
                 if "final_grade" in updates:
                     if updates["final_grade"] == "INC":
-                        row.inc_expires_at = _inc_deadline_for(now)
+                        row.inc_expires_at = chosen_deadlines.get(
+                            target.enrollment_id, _inc_deadline_for(now)
+                        )
                         row.completion_status = INC_STATE_PENDING
                     else:
                         row.inc_expires_at = None
@@ -1045,7 +1085,7 @@ async def finalize_section_grades(
     payload: FinalizeGradesRequest | None = None,
     client_ip: str | None = None,
 ) -> FinalizeGradesRead:
-    """Lock all enrolled grades atomically, audit, and queue student notifications."""
+    """Lock all enrolled grades atomically, recompute standing, audit, and notify."""
     section, term, course, memberships, identities = await _load_section_context(
         db, faculty_id=faculty_id, section_id=section_id
     )
@@ -1146,7 +1186,19 @@ async def finalize_section_grades(
             row = grades_by_enrollment[membership.enrollment_id]
             mark = normalized_final_marks[membership.enrollment_id]
             row.final_grade = mark
-            row.inc_expires_at = inc_deadline if mark == "INC" else None
+            kept = row.inc_expires_at
+            # Keep a deadline the faculty chose (an earlier day than the limit);
+            # a default one restarts from the finalize time.
+            keep_draft_deadline = (
+                mark == "INC"
+                and kept is not None
+                and utc(now) < utc(kept)
+                and utc(kept).astimezone(_MANILA).date()
+                < inc_deadline.astimezone(_MANILA).date()
+            )
+            row.inc_expires_at = (
+                kept if keep_draft_deadline else inc_deadline if mark == "INC" else None
+            )
             row.completion_status = INC_STATE_PENDING if mark == "INC" else None
             row.is_draft = False
             row.is_locked = True
@@ -1160,6 +1212,17 @@ async def finalize_section_grades(
         submission.finalized_at = now
         submission.updated_at = now
         await db.flush()
+
+        for student_id in sorted(
+            {membership.student_id for membership in memberships},
+            key=str,
+        ):
+            await _recompute_student_term_evaluation(
+                db,
+                student_id=student_id,
+                term_id=section.academic_term_id,
+                evaluated_at=now,
+            )
 
         new_marks = {
             str(m.enrollment_id): _grade_snapshot(
@@ -1195,6 +1258,7 @@ async def finalize_section_grades(
             },
         )
 
+        instructor_name = (await users.schedule_names(db, [faculty_id])).get(faculty_id)
         for membership in memberships:
             publish_transactional(
                 db,
@@ -1205,7 +1269,9 @@ async def finalize_section_grades(
                         "section_id": str(section.id),
                         "enrollment_id": str(membership.enrollment_id),
                         "course_code": course.course_code if course else None,
+                        "course_title": course.title if course else None,
                         "section_name": section.section_name,
+                        "instructor_name": instructor_name,
                         "finalized_at": now.isoformat(),
                     },
                 ),
@@ -2206,4 +2272,171 @@ async def expire_overdue_incompletes(
         processed=len(overdue),
         converted=converted,
         skipped_duplicate_run=False,
+    )
+
+
+def _inc_reminder_threshold(days_left: int) -> int | None:
+    """The most urgent reminder threshold ``days_left`` has reached, if any.
+
+    The smallest threshold at or above ``days_left``: a job that missed a day
+    still sends the reminder that matters now, never an older, larger one.
+    """
+    reached = [days for days in INC_REMINDER_DAYS if days_left <= days]
+    return min(reached) if reached and days_left > 0 else None
+
+
+async def remind_pending_incompletes(
+    db: AsyncSession, *, as_of: datetime | None = None
+) -> IncReminderRunResult:
+    """Stage the 90, 30, and 7 day INC deadline reminders that are due. Commits.
+
+    Run by the daily INC job before the expiry sweep. Each reminder is staged
+    with :func:`publish_once`, keyed by the INC and the threshold, so running
+    the job twice a day, or on consecutive days inside one threshold, sends
+    each reminder once. Days are counted in Asia/Manila calendar days.
+    """
+    now = utc(as_of) if as_of is not None else datetime.now(UTC)
+    manila = ZoneInfo("Asia/Manila")
+    today = now.astimezone(manila).date()
+    due = await repository.list_inc_grades_due_between(
+        db, after=now, until=now + timedelta(days=max(INC_REMINDER_DAYS) + 1)
+    )
+    reminders: list[tuple[object, int, int]] = []
+    for grade in due:
+        deadline = utc(grade.inc_expires_at)
+        days_left = (deadline.astimezone(manila).date() - today).days
+        threshold = _inc_reminder_threshold(days_left)
+        if threshold is not None:
+            reminders.append((grade, days_left, threshold))
+    if not reminders:
+        return IncReminderRunResult(due=len(due), reminded=0)
+
+    owners = await enrollment.get_enrollment_owners(
+        db, {grade.enrollment_item_id for grade, _, _ in reminders}
+    )
+    section_map = {
+        s.id: s
+        for s in await sections.record_sections(
+            db, {o.section_id for o in owners.values()}
+        )
+    }
+    course_map = {
+        c.id: c
+        for c in await curriculum.record_courses(
+            db, {s.course_id for s in section_map.values()}
+        )
+    }
+    term_map = {t.id: t for t in await academics.list_all_terms(db)}
+    names = await users.schedule_names(
+        db, [s.faculty_id for s in section_map.values() if s.faculty_id]
+    )
+    reminded = 0
+    for grade, days_left, threshold in reminders:
+        owner = owners.get(grade.enrollment_item_id)
+        if owner is None:
+            continue
+        section = section_map.get(owner.section_id)
+        course = course_map.get(section.course_id) if section is not None else None
+        term = term_map.get(owner.academic_term_id)
+        staged = await publish_once(
+            db,
+            Event(
+                name=INC_DEADLINE_REMINDER_EVENT,
+                payload={
+                    "user_id": str(owner.student_id),
+                    "inc_id": str(grade.id),
+                    "threshold_days": threshold,
+                    "days_left": days_left,
+                    "deadline": utc(grade.inc_expires_at).isoformat(),
+                    "course_code": course.course_code if course else None,
+                    "course_title": course.title if course else None,
+                    "term": (
+                        term_label(term.academic_year, term.semester) if term else None
+                    ),
+                    "instructor_name": (
+                        names.get(section.faculty_id)
+                        if section is not None and section.faculty_id
+                        else None
+                    ),
+                },
+            ),
+            key=f"{INC_DEADLINE_REMINDER_EVENT}:{grade.id}@{threshold}",
+        )
+        reminded += int(staged)
+    await db.commit()
+    return IncReminderRunResult(due=len(due), reminded=reminded)
+
+
+async def list_published_marks_for_enrollments(
+    db: AsyncSession, enrollment_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """Return finalized marks keyed by enrollment_item_id."""
+    return await repository.list_published_marks_by_enrollment_ids(db, enrollment_ids)
+
+
+async def sync_term_standings(
+    db: AsyncSession,
+    *,
+    term_id: uuid.UUID,
+    standings_by_student: dict[uuid.UUID, str],
+    calculated_at: datetime,
+) -> None:
+    """Update existing StudentTermGPA standing strings for ``term_id`` if present."""
+    if not standings_by_student:
+        return
+    rows = await repository.list_student_term_gpas_for_term(db, term_id)
+    for row in rows:
+        standing = standings_by_student.get(row.student_id)
+        if standing is not None and row.academic_standing != standing:
+            row.academic_standing = standing
+            row.calculated_at = calculated_at
+
+
+async def posted_grade_for(
+    db: AsyncSession, *, student_id: uuid.UUID, section_id: uuid.UUID
+) -> PostedGradeRead | None:
+    """Return ``student_id``'s posted final grade in ``section_id``, else None.
+
+    Posted means finalized and locked with a final mark and a submission time,
+    the same test Correction of Entry applies. A draft, a missing grade, or a
+    section the student never took all answer None, so callers can return one
+    opaque 404 for every case.
+    """
+    attempts = await enrollment.record_enrollments(db, student_id)
+    matches = [row for row in attempts if row.section_id == section_id]
+    if len(matches) != 1:
+        return None
+    grade = await repository.get_grade_for_enrollment(db, matches[0].id)
+    if (
+        grade is None
+        or grade.is_draft
+        or not grade.is_locked
+        or not grade.final_grade
+        or grade.submitted_at is None
+    ):
+        return None
+    return PostedGradeRead(
+        grade_id=grade.id,
+        enrollment_id=matches[0].id,
+        section_id=section_id,
+        final_grade=grade.final_grade,
+        posted_at=utc(grade.submitted_at),
+    )
+
+
+async def grade_distribution_counts(
+    db: AsyncSession,
+    *,
+    term_id: uuid.UUID,
+    course_id: uuid.UUID,
+    department: str | None = None,
+    college: str | None = None,
+) -> list[tuple[uuid.UUID, str, str, int]]:
+    """Finalized mark counts per section of one course in a term (US-RPT-002)."""
+    return await repository.grade_distribution_counts(
+        db,
+        term_id=term_id,
+        course_id=course_id,
+        department=department,
+        college=college,
     )

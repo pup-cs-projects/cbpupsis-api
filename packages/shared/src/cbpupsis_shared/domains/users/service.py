@@ -11,6 +11,8 @@ and when a change is committed.
 
 from __future__ import annotations
 
+import csv
+import io
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -42,10 +44,15 @@ from cbpupsis_shared.domains.users import repository
 from cbpupsis_shared.domains.users.constants import (
     ADMIN_ROLE_POSITIONS,
     EDITABLE_PROFILE_FIELDS,
+    LIST_ROLE_GROUPS,
     MANAGE_USER,
     READ_ALL_USER,
     REQUIRED_ONBOARDING_FIELDS,
+    USER_EXPORT_BATCH_SIZE,
+    USER_EXPORT_COLUMNS,
+    USER_EXPORTED_ACTION,
     AccountRole,
+    UserListRole,
 )
 from cbpupsis_shared.domains.users.exceptions import (
     AccountDeletedError,
@@ -54,6 +61,7 @@ from cbpupsis_shared.domains.users.exceptions import (
     ProfileAccessDeniedError,
     ProfileIncompleteError,
     UnknownProgramError,
+    UnknownRoleFilterError,
     UserAlreadyExistsError,
     UserNotFoundError,
 )
@@ -68,6 +76,7 @@ from cbpupsis_shared.domains.users.schemas import (
     RecordIdentity,
     ScheduleIdentity,
     StudentProfileRead,
+    UserListItem,
     UserProfileRead,
 )
 from cbpupsis_shared.outbox import publish_transactional
@@ -451,6 +460,85 @@ async def get_profile_for(
     return await get_by_id(db, user_id)
 
 
+def parse_role_filter(role: str | None) -> UserListRole | None:
+    """Read the user list's ``role`` filter; 422 ``VALIDATION_ERROR`` if unknown.
+
+    Case-insensitive, so ``student`` and ``STUDENT`` are the same filter.
+    """
+    if role is None or not role.strip():
+        return None
+    try:
+        return UserListRole(role.strip().upper())
+    except ValueError:
+        raise UnknownRoleFilterError(member.value for member in UserListRole) from None
+
+
+def _role_of(group_names: set[str]) -> UserListRole | None:
+    """The most privileged listed role among an account's groups."""
+    for role, groups in LIST_ROLE_GROUPS:
+        if group_names & groups:
+            return role
+    return None
+
+
+def _role_filter(role: UserListRole | None) -> tuple[Any, Any]:
+    """The (member of, not member of) id queries that select one role.
+
+    Matches :func:`_role_of`: an account is listed under ``role`` when it is in
+    one of the role's groups and in none of a more privileged role's groups.
+    """
+    if role is None:
+        return None, None
+    higher: set[str] = set()
+    for candidate, groups in LIST_ROLE_GROUPS:
+        if candidate is role:
+            return (
+                iam_service.group_members_query(groups),
+                iam_service.group_members_query(higher) if higher else None,
+            )
+        higher |= groups
+    raise AssertionError(role)  # pragma: no cover: every role is in the table
+
+
+async def _require_user_reader(db: AsyncSession, viewer_id: uuid.UUID) -> None:
+    await auth_client.require_superadmin_actor(db, viewer_id)
+    granted = await iam_service.get_effective_permissions(db, viewer_id)
+    if READ_ALL_USER not in granted:
+        raise ProfileAccessDeniedError(READ_ALL_USER)
+
+
+async def _list_rows(
+    db: AsyncSession,
+    *,
+    limit: int,
+    offset: int,
+    is_active: bool | None,
+    is_verified: bool | None,
+    role: UserListRole | None,
+) -> Page[UserListItem]:
+    member_of, not_member_of = _role_filter(role)
+    rows, total = await repository.list_users(
+        db,
+        limit=limit,
+        offset=offset,
+        is_active=is_active,
+        is_verified=is_verified,
+        member_of=member_of,
+        not_member_of=not_member_of,
+    )
+    user_ids = [row.id for row in rows]
+    groups = await iam_service.list_group_names_for_users(db, user_ids)
+    names, numbers = await repository.list_names_and_institutional_ids(db, user_ids)
+    items = []
+    for row in rows:
+        item = UserListItem.model_validate(row)
+        item.name = names.get(row.id) or row.full_name
+        item.institutional_id = numbers.get(row.id)
+        item.role = _role_of(groups.get(row.id, set()))
+        items.append(item)
+    return Page(items=items, total=total, limit=limit, offset=offset)
+
+
 async def list_users_for(
     db: AsyncSession,
     *,
@@ -459,7 +547,8 @@ async def list_users_for(
     offset: int = 0,
     is_active: bool | None = None,
     is_verified: bool | None = None,
-) -> Page[User]:
+    role: str | None = None,
+) -> Page[UserListItem]:
     """Return a page of users, for a viewer holding ``ReadAllUser``.
 
     Unlike :func:`get_profile_for` there is no self-service branch to fall back
@@ -467,16 +556,88 @@ async def list_users_for(
     whole rule. It is still checked here rather than only in the router, for the
     same reason as everywhere else — a rule enforced at the edge is one a
     background job or another domain walks straight past.
-    """
-    await auth_client.require_superadmin_actor(db, viewer_id)
-    granted = await iam_service.get_effective_permissions(db, viewer_id)
-    if READ_ALL_USER not in granted:
-        raise ProfileAccessDeniedError(READ_ALL_USER)
 
-    rows, total = await repository.list_users(
-        db, limit=limit, offset=offset, is_active=is_active, is_verified=is_verified
+    Each row carries its name, institutional id, and role (AC-ADM-002.3).
+    ``role`` filters to one :class:`UserListRole`; an unknown one is 422.
+    """
+    await _require_user_reader(db, viewer_id)
+    return await _list_rows(
+        db,
+        limit=limit,
+        offset=offset,
+        is_active=is_active,
+        is_verified=is_verified,
+        role=parse_role_filter(role),
     )
-    return Page(items=rows, total=total, limit=limit, offset=offset)
+
+
+def _csv_cell(value: str | None) -> str:
+    """A cell a spreadsheet will not run: a leading formula character is quoted."""
+    text = value or ""
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
+async def export_users_csv_for(
+    db: AsyncSession,
+    *,
+    viewer_id: uuid.UUID,
+    is_active: bool | None = None,
+    is_verified: bool | None = None,
+    role: str | None = None,
+) -> str:
+    """Render every account the same filters list, as CSV (AC-ADM-002.9).
+
+    Same permission, filters, and order as :func:`list_users_for`, read in
+    batches of ``USER_EXPORT_BATCH_SIZE``; the columns are name, institutional
+    id, role, and status (``Active`` or ``Inactive``). One audit row records
+    who exported, with the filters and the row count, never the rows.
+    """
+    await _require_user_reader(db, viewer_id)
+    role_filter = parse_role_filter(role)
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\r\n")
+    writer.writerow(USER_EXPORT_COLUMNS)
+    exported = 0
+    while True:
+        page = await _list_rows(
+            db,
+            limit=USER_EXPORT_BATCH_SIZE,
+            offset=exported,
+            is_active=is_active,
+            is_verified=is_verified,
+            role=role_filter,
+        )
+        writer.writerows(
+            (
+                _csv_cell(item.name),
+                _csv_cell(item.institutional_id),
+                item.role.value if item.role is not None else "",
+                "Active" if item.is_active else "Inactive",
+            )
+            for item in page.items
+        )
+        exported += len(page.items)
+        if len(page.items) < USER_EXPORT_BATCH_SIZE:
+            break
+    audit_client.stage(
+        db,
+        action=USER_EXPORTED_ACTION,
+        actor_id=viewer_id,
+        target_type="user_list",
+        target_id="users",
+        payload={
+            "filters": {
+                "role": role_filter.value if role_filter is not None else None,
+                "is_active": is_active,
+                "is_verified": is_verified,
+            },
+            "row_count": exported,
+        },
+    )
+    await db.commit()
+    return output.getvalue()
 
 
 async def deactivate_as_admin(
@@ -1205,3 +1366,30 @@ async def bind_students_for_curriculum_version(
             repository.update_student_curriculum(profile, curriculum_id)
             bound_ids.append(profile.user_id)
     return bound_ids
+
+
+async def stage_update_student_program(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    program_id: uuid.UUID,
+    curriculum_id: uuid.UUID | None,
+) -> tuple[uuid.UUID, uuid.UUID | None, StudentProfileRead]:
+    """Stage a program and curriculum version change without committing.
+
+    Returns ``(previous_program_id, previous_curriculum_id, updated_profile)``.
+    """
+    profile = await repository.get_student_profile_for_update(db, user_id)
+    if profile is None:
+        raise UserNotFoundError(user_id)
+    previous_program_id = profile.program_id
+    previous_curriculum_id = profile.curriculum_id
+    repository.update_student_program(
+        profile, program_id=program_id, curriculum_id=curriculum_id
+    )
+    await db.flush()
+    return (
+        previous_program_id,
+        previous_curriculum_id,
+        StudentProfileRead.model_validate(profile),
+    )

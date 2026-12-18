@@ -13,6 +13,7 @@ tables public.
 from __future__ import annotations
 
 from cbpupsis_database.models import (
+    academic_standing,
     academics,
     announcements,
     audit,
@@ -22,19 +23,23 @@ from cbpupsis_database.models import (
     enrollment,
     evaluations,
     google_calendar,
+    grade_appeals,
     grading,
     iam,
     items,
     notifications,
     outbox,
+    records_requests,
     schedule,
     sections,
+    shift_requests,
     superadmin_ops,
     system,
     users,
 )
 
 __all__ = [
+    "academic_standing",
     "academics",
     "announcements",
     "audit",
@@ -44,13 +49,16 @@ __all__ = [
     "enrollment",
     "evaluations",
     "google_calendar",
+    "grade_appeals",
     "grading",
     "iam",
     "items",
     "notifications",
     "outbox",
+    "records_requests",
     "schedule",
     "sections",
+    "shift_requests",
     "superadmin_ops",
     "system",
     "users",

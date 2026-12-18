@@ -204,7 +204,7 @@ class TestEmailedLinks:
         await drain_outbox()
 
         body = _only_mail_to(sent_emails, email)
-        assert f"Sign in at {PORTALS[role]} with this temporary" in body
+        assert f":\n{PORTALS[role]}\n" in body
 
     async def test_account_in_no_role_group_gets_the_fallback(
         self, db, make_user, sent_emails, drain_outbox
@@ -314,4 +314,4 @@ class TestCreatedAccounts:
         await drain_outbox()
 
         body = _only_mail_to(sent_emails, str(row["email"]))
-        assert f"Sign in at {PORTALS[role]} with this temporary" in body
+        assert f":\n{PORTALS[role]}\n" in body

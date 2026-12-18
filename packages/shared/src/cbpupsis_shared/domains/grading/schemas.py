@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -95,6 +95,10 @@ class GradeCourse(BaseModel):
     )
     enrollment_id: uuid.UUID = Field(
         description="Course-enrollment ID for this attempt."
+    )
+    section_id: uuid.UUID = Field(
+        description="Section the attempt was graded in; a grade appeal is filed "
+        "against this section."
     )
     code: str = Field(description="Catalog course code.", examples=["COMP101"])
     title: str = Field(description="Catalog course title.")
@@ -363,6 +367,12 @@ class GradeDraftItemInput(BaseModel):
         description="Optional remarks for this grade entry.",
         examples=["Draft mark"],
     )
+    completion_deadline: date | None = Field(
+        default=None,
+        description="Optional INC completion deadline (Manila date) chosen by the "
+        "faculty, from today up to the one-year limit. Omit to use the limit.",
+        examples=["2027-05-31"],
+    )
 
 
 class SaveGradeDraftRequest(BaseModel):
@@ -576,6 +586,15 @@ class IncompleteCompletionDecisionRequest(BaseModel):
     version: int | None = None
 
 
+class IncReminderRunResult(BaseModel):
+    """Summary of one daily INC deadline reminder pass."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+    due: int
+    reminded: int
+
+
 class IncExpiryRunResult(BaseModel):
     """Summary returned by one idempotent daily INC expiry sweep."""
 
@@ -588,3 +607,19 @@ class IncExpiryRunResult(BaseModel):
     processed: int
     converted: int
     skipped_duplicate_run: bool = False
+
+
+class PostedGradeRead(BaseModel):
+    """One posted (finalized and locked) final grade, for cross-domain callers.
+
+    Grade appeals read it to confirm the caller owns a posted grade before an
+    appeal is filed. It never changes the grade.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    grade_id: uuid.UUID
+    enrollment_id: uuid.UUID
+    section_id: uuid.UUID
+    final_grade: str
+    posted_at: datetime

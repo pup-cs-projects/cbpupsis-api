@@ -41,11 +41,15 @@ class AcademicTerm(UUIDMixin, Base):
     )
     regular_enrollment_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     regular_enrollment_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    late_enrollment_start: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
     late_enrollment_end: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None
     )
     add_drop_deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     grade_submission_deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    final_exams_start: Mapped[date | None] = mapped_column(Date, default=None)
 
     __table_args__ = (
         UniqueConstraint(

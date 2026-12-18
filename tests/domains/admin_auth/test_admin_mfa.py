@@ -431,7 +431,8 @@ async def test_password_reset_expires_admin_session_and_pending_challenge(
     )
     assert request.status_code == 202
     await drain_outbox()
-    token = token_from_email(sent_emails[0])
+    [mail] = [m for m in sent_emails if "token=" in m["body"]]
+    token = token_from_email(mail)
     reset = await client.post(
         f"{AUTH}/reset-password", json={"token": token, "new_password": "Strong1!"}
     )

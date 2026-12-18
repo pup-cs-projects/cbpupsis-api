@@ -7,7 +7,7 @@ from collections.abc import Collection
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import Uuid, bindparam, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_database.models.grading import (
@@ -728,3 +728,172 @@ async def list_overdue_inc_grades_for_update(
             .execution_options(populate_existing=True)
         )
     )
+
+
+async def list_inc_grades_due_between(
+    db: AsyncSession, *, after: datetime, until: datetime
+) -> list[StudentGrade]:
+    """Return finalized INC rows whose deadline falls in ``(after, until]``.
+
+    SQL::
+
+        SELECT * FROM student_grades
+        WHERE NOT is_draft
+          AND is_locked
+          AND upper(final_grade) = 'INC'
+          AND inc_expires_at > :after
+          AND inc_expires_at <= :until
+        ORDER BY id;
+    """
+    return list(
+        await db.scalars(
+            select(StudentGrade)
+            .where(
+                StudentGrade.is_draft.is_(False),
+                StudentGrade.is_locked.is_(True),
+                func.upper(StudentGrade.final_grade) == "INC",
+                StudentGrade.inc_expires_at > after,
+                StudentGrade.inc_expires_at <= until,
+            )
+            .order_by(StudentGrade.id)
+        )
+    )
+
+
+async def list_published_marks_by_enrollment_ids(
+    db: AsyncSession, ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """Read finalized final_grade values keyed by enrollment_item_id in chunks.
+
+    SQL::
+
+        SELECT enrollment_item_id, final_grade FROM student_grades
+        WHERE enrollment_item_id IN (:ids)
+          AND NOT is_draft
+          AND is_locked
+          AND final_grade IS NOT NULL
+          AND submitted_at IS NOT NULL;
+    """
+    id_list = list(ids)
+    if not id_list:
+        return {}
+    marks: dict[uuid.UUID, str] = {}
+    chunk_size = 500
+    for start in range(0, len(id_list), chunk_size):
+        chunk = id_list[start : start + chunk_size]
+        rows = await db.execute(
+            select(StudentGrade.enrollment_item_id, StudentGrade.final_grade).where(
+                StudentGrade.enrollment_item_id.in_(chunk),
+                StudentGrade.is_draft.is_(False),
+                StudentGrade.is_locked.is_(True),
+                StudentGrade.final_grade.is_not(None),
+                StudentGrade.submitted_at.is_not(None),
+            )
+        )
+        for enrollment_item_id, final_grade in rows:
+            if final_grade is not None:
+                marks[enrollment_item_id] = final_grade
+    return marks
+
+
+async def list_student_term_gpas_for_term(
+    db: AsyncSession, term_id: uuid.UUID
+) -> list[StudentTermGPA]:
+    """Return existing StudentTermGPA rows for one academic term.
+
+    SQL::
+
+        SELECT * FROM student_term_gpa WHERE academic_term_id = :term_id;
+    """
+    return list(
+        await db.scalars(
+            select(StudentTermGPA).where(StudentTermGPA.academic_term_id == term_id)
+        )
+    )
+
+
+async def get_grade_for_enrollment(
+    db: AsyncSession, enrollment_id: uuid.UUID
+) -> StudentGrade | None:
+    """Return the grade row of one enrollment, without a lock.
+
+    SQL::
+
+        SELECT * FROM student_grades WHERE enrollment_item_id = :enrollment_id;
+    """
+    return await db.scalar(
+        select(StudentGrade)
+        .where(StudentGrade.enrollment_item_id == enrollment_id)
+        .execution_options(populate_existing=True)
+    )
+
+
+async def grade_distribution_counts(
+    db: AsyncSession,
+    *,
+    term_id: uuid.UUID,
+    course_id: uuid.UUID,
+    department: str | None = None,
+    college: str | None = None,
+) -> list[tuple[uuid.UUID, str, str, int]]:
+    """Count finalized marks per section of one course in one term (US-RPT-002).
+
+    Only students whose program is in the caller's scope are counted. Returns
+    ``(section_id, section_name, mark, count)`` with the mark upper-cased.
+
+    SQL::
+
+        SELECT cs.id, cs.section_name, upper(sg.final_grade) AS mark,
+               COUNT(*) AS n
+        FROM course_sections cs
+        JOIN student_course_enrollments sce ON sce.section_id = cs.id
+        JOIN term_enrollments te ON te.id = sce.term_enrollment_id
+        JOIN student_grades sg ON sg.enrollment_item_id = sce.id
+        JOIN student_profiles sp ON sp.user_id = te.student_id
+        JOIN programs p ON p.id = sp.program_id
+        WHERE cs.academic_term_id = :term_id AND cs.course_id = :course_id
+          AND NOT sg.is_draft AND sg.is_locked
+          AND sg.final_grade IS NOT NULL AND sg.submitted_at IS NOT NULL
+          AND (:department IS NULL OR p.department = :department)
+          AND (:college IS NULL OR p.college = :college)
+        GROUP BY cs.id, cs.section_name, upper(sg.final_grade);
+    """
+    parts = [
+        "SELECT cs.id AS section_id, cs.section_name AS section_name,",
+        "       upper(sg.final_grade) AS mark, COUNT(*) AS n",
+        "FROM course_sections cs",
+        "JOIN student_course_enrollments sce ON sce.section_id = cs.id",
+        "JOIN term_enrollments te ON te.id = sce.term_enrollment_id",
+        "JOIN student_grades sg ON sg.enrollment_item_id = sce.id",
+        "JOIN student_profiles sp ON sp.user_id = te.student_id",
+        "JOIN programs p ON p.id = sp.program_id",
+        "WHERE cs.academic_term_id = :term_id AND cs.course_id = :course_id",
+        "  AND sg.is_draft = :false AND sg.is_locked = :true",
+        "  AND sg.final_grade IS NOT NULL AND sg.submitted_at IS NOT NULL",
+    ]
+    params: dict[str, object] = {
+        "term_id": term_id,
+        "course_id": course_id,
+        "false": False,
+        "true": True,
+    }
+    if department:
+        parts.append("  AND p.department = :department")
+        params["department"] = department
+    if college:
+        parts.append("  AND p.college = :college")
+        params["college"] = college
+    parts.append("GROUP BY cs.id, cs.section_name, upper(sg.final_grade)")
+    stmt = (
+        text("\n".join(parts))
+        .bindparams(
+            bindparam("term_id", type_=Uuid),
+            bindparam("course_id", type_=Uuid),
+        )
+        .columns(section_id=Uuid)
+    )
+    result = await db.execute(stmt, params)
+    return [
+        (row.section_id, str(row.section_name), str(row.mark), int(row.n))
+        for row in result
+    ]

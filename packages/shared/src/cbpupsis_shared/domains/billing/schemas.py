@@ -268,6 +268,7 @@ class PaymentDetailRead(BaseModel):
     currency: str = "PHP"
     gatewayReference: str | None = None
     receiptNumber: str | None = None
+    failureReason: str | None = None
     paidAt: datetime | None = None
     createdAt: datetime
 
@@ -294,3 +295,20 @@ class ReconciliationResult(BaseModel):
     processed: int
     settled: int
     failed: int
+
+
+class TermProgramCollection(BaseModel):
+    """Billing totals of one program in one term (US-RPT-003). Totals only.
+
+    ``by_fee`` splits ``collected`` across the payable fee lines (TUITION,
+    REGISTRATION, LAB, MISC, LATE_PENALTY, OTHER); it always sums to ``collected``.
+    """
+
+    term_id: uuid.UUID
+    program_id: uuid.UUID
+    students: int
+    assessed: Decimal
+    fhe_covered: Decimal
+    collected: Decimal
+    outstanding: Decimal
+    by_fee: dict[str, Decimal]

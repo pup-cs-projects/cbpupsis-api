@@ -49,6 +49,7 @@ from cbpupsis_shared.domains.enrollment.service import (
     check_schedule_conflict,
     check_unit_ceiling,
     compute_effective_ceiling,
+    count_enrolled_by_section,
     count_section_enrollments,
     enrolled_sections,
     get_enrollment_owners,
@@ -81,6 +82,7 @@ __all__ = [
     "check_schedule_conflict",
     "check_unit_ceiling",
     "compute_effective_ceiling",
+    "count_enrolled_by_section",
     "count_section_enrollments",
     "decide_add_drop_request",
     "decide_overload_request",
@@ -103,11 +105,14 @@ __all__ = [
     "list_overload_requests",
     "list_sections_enrollments",
     "list_student_add_drop_requests",
+    "list_student_overload_requests",
     "list_student_waivers",
+    "list_term_course_enrollments",
     "read_assessment",
     "read_certificate",
     "record_enrollments",
     "require_academics",
+    "retention_report_counts",
     "section_roster_add_drop",
     "section_roster_enrollments",
     "stage_reissue",
@@ -150,6 +155,12 @@ async def list_overload_requests(
         department=department,
         college=college,
     )
+
+
+async def list_student_overload_requests(
+    db: AsyncSession, *, student_id: uuid.UUID
+) -> list[OverloadRequestRead]:
+    return await service.list_student_overload_requests(db, student_id=student_id)
 
 
 async def decide_overload_request(
@@ -361,6 +372,17 @@ async def list_admin_add_drop_requests(
     )
 
 
+async def list_term_course_enrollments(
+    db: AsyncSession,
+    term_id: uuid.UUID,
+    *,
+    student_id: uuid.UUID | None = None,
+) -> list[EnrollmentAttemptOwner]:
+    return await service.list_term_course_enrollments(
+        db, term_id, student_id=student_id
+    )
+
+
 async def decide_add_drop_request(
     db: AsyncSession,
     *,
@@ -385,4 +407,16 @@ async def decide_add_drop_request(
         college=college,
         client_ip=client_ip,
         version=version,
+    )
+
+
+async def retention_report_counts(
+    db: AsyncSession,
+    *,
+    entry_year: int,
+    department: str | None = None,
+    college: str | None = None,
+) -> tuple[tuple[int, int, int, int], dict[uuid.UUID, int]]:
+    return await service.retention_report_counts(
+        db, entry_year=entry_year, department=department, college=college
     )

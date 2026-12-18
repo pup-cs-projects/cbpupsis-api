@@ -12,8 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_core import logged
 from cbpupsis_core.config import settings
+from cbpupsis_core.emails.layout import term_label
 from cbpupsis_core.events import Event
 from cbpupsis_core.exceptions import ConflictError, ForbiddenError, ValidationError
+from cbpupsis_shared.domains.academic_calendar import client as academic_calendar
 from cbpupsis_shared.domains.academics import client as academics
 from cbpupsis_shared.domains.academics.schemas import AcademicTermRead
 from cbpupsis_shared.domains.audit import client as audit
@@ -60,6 +62,7 @@ from cbpupsis_shared.domains.enrollment.exceptions import (
     EnrollmentPeriodClosedError,
     EnrollmentSectionFullError,
     EnrollmentStandingBlockedError,
+    EnrollmentTransferredOutError,
     OverloadCapExceededError,
     OverloadNotEligibleError,
     RequestAlreadyDecidedError,
@@ -97,6 +100,7 @@ from cbpupsis_shared.domains.enrollment.schemas import (
     TermEnrollmentRead,
 )
 from cbpupsis_shared.domains.grading import client as grading
+from cbpupsis_shared.domains.records_requests import client as records_requests
 from cbpupsis_shared.domains.sections import client as sections
 from cbpupsis_shared.domains.users import client as users
 from cbpupsis_shared.outbox import publish_transactional
@@ -119,11 +123,11 @@ def _as_utc(value: datetime) -> datetime:
 
 
 def _enrollment_period(term: AcademicTermRead) -> tuple[datetime, datetime]:
-    start = term.early_enrollment_start or term.regular_enrollment_start
-    end = term.late_enrollment_end or term.regular_enrollment_end
-    if start is None or end is None:
+    # The academic calendar (US-ACAD-003) is the one source of the window.
+    window = academic_calendar.enrollment_window(term)
+    if window is None:
         raise ResourceNotFoundError
-    return _as_utc(start), _as_utc(end)
+    return window
 
 
 def _term_type(term: AcademicTermRead) -> str:
@@ -196,6 +200,36 @@ def check_schedule_conflict(
                             end=overlap[1],
                         )
     return ScheduleConflictCheckRead()
+
+
+def _standing_client():
+    # Standing reads enrollment history; defer import to avoid an import-time cycle.
+    from cbpupsis_shared.domains.academic_standing import (  # noqa: PLC0415
+        client as academic_standing,
+    )
+
+    return academic_standing
+
+
+async def list_term_course_enrollments(
+    db: AsyncSession,
+    term_id: uuid.UUID,
+    *,
+    student_id: uuid.UUID | None = None,
+) -> list[EnrollmentAttemptOwner]:
+    rows = await repository.list_term_course_enrollments(
+        db, term_id, student_id=student_id
+    )
+    return [
+        EnrollmentAttemptOwner(
+            enrollment_id=row["enrollment_id"],
+            student_id=row["student_id"],
+            academic_term_id=row["academic_term_id"],
+            section_id=row["section_id"],
+            status=row["status"],
+        )
+        for row in rows
+    ]
 
 
 async def _submission_response(
@@ -459,6 +493,12 @@ async def count_section_enrollments(db: AsyncSession, section_id: uuid.UUID) -> 
     return await repository.count_section_enrollments(db, section_id)
 
 
+async def count_enrolled_by_section(
+    db: AsyncSession, section_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    return await repository.count_enrolled_by_section(db, section_ids)
+
+
 async def get_enrollment_report_counts(
     db: AsyncSession,
     *,
@@ -597,6 +637,8 @@ async def submit_enrollment(
             profile = await users.get_student_profile(db, student_id)
             if profile is None:
                 raise ResourceNotFoundError
+            if await records_requests.has_issued_honorable_dismissal(db, student_id):
+                raise EnrollmentTransferredOutError
 
             course_rows = await curriculum.active_curriculum_courses(
                 db,
@@ -653,7 +695,9 @@ async def submit_enrollment(
                     office=active_hold.office, hold_type=active_hold.type
                 )
 
-            standing = await grading.get_student_scholastic_standing(db, student_id)
+            standing = await _standing_client().get_student_scholastic_standing(
+                db, student_id
+            )
             if standing.value.upper() in BLOCKED_ACADEMIC_STANDINGS:
                 raise EnrollmentStandingBlockedError(standing=standing.value)
 
@@ -987,6 +1031,21 @@ async def list_overload_requests(
     ]
 
 
+async def list_student_overload_requests(
+    db: AsyncSession, *, student_id: uuid.UUID
+) -> list[OverloadRequestRead]:
+    """Return only the overload requests ``student_id`` filed, newest first."""
+    return await _overload_request_reads(
+        db, await repository.list_student_overload_requests(db, student_id)
+    )
+
+
+async def _term_label(db: AsyncSession, term_id: uuid.UUID) -> str | None:
+    """The term as an email names it: "First Semester, A.Y. 2026-2027"."""
+    term = await academics.get_academic_term(db, term_id)
+    return term_label(term.academic_year, term.semester) if term else None
+
+
 async def decide_overload_request(
     db: AsyncSession,
     *,
@@ -1062,6 +1121,10 @@ async def decide_overload_request(
                 "state": new_state,
                 "decision": decision,
                 "remarks": normalized_remarks,
+                "term": await _term_label(db, request_row.academic_term_id),
+                "requested_units": reads[0].requested_units,
+                "submitted_on": reads[0].created_at.isoformat(),
+                "reviewer_position": position,
             },
         ),
     )
@@ -1231,14 +1294,13 @@ async def file_add_drop_request(
     if term is None:
         raise ResourceNotFoundError
 
-    period_start = term.regular_enrollment_start or term.early_enrollment_start
-    period_end = term.add_drop_deadline
-    if period_start is None or period_end is None:
+    # The academic calendar (US-ACAD-003) is the one source of the window.
+    window = academic_calendar.add_drop_window(term)
+    if window is None:
         raise ResourceNotFoundError
-    start_utc = _as_utc(period_start)
-    end_utc = _as_utc(period_end)
+    start_utc, end_utc = window
     now = _as_utc(as_of or datetime.now(UTC))
-    if not (start_utc <= now <= end_utc):
+    if not academic_calendar.is_open(window, now):
         raise AddDropPeriodClosedError(
             period_start=start_utc.isoformat(),
             period_end=end_utc.isoformat(),
@@ -1283,7 +1345,7 @@ async def file_add_drop_request(
             office=active_hold.office, hold_type=active_hold.type
         )
 
-    standing = await grading.get_student_scholastic_standing(db, student_id)
+    standing = await _standing_client().get_student_scholastic_standing(db, student_id)
     if standing.value.upper() in BLOCKED_ACADEMIC_STANDINGS:
         raise EnrollmentStandingBlockedError(standing=standing.value)
 
@@ -1678,7 +1740,7 @@ async def _decide_add_drop_request(
                 approved_overload = await repository.get_approved_overload_units(
                     db, student_id=request_row.student_id, academic_term_id=term.id
                 )
-                standing = await grading.get_student_scholastic_standing(
+                standing = await _standing_client().get_student_scholastic_standing(
                     db, request_row.student_id
                 )
 
@@ -1809,6 +1871,18 @@ async def _decide_add_drop_request(
                     "state": new_state,
                     "decision": decision,
                     "remarks": normalized_remarks,
+                    "term": await _term_label(db, request_row.academic_term_id),
+                    "reviewer_position": position,
+                    "courses": [
+                        {
+                            "action": "ADD"
+                            if course.tag == TAG_PENDING_ADD
+                            else "DROP",
+                            "course_code": course.course_code,
+                            "course_title": course.course_title,
+                        }
+                        for course in reads[0].courses
+                    ],
                 },
             ),
         )
@@ -1823,3 +1897,20 @@ async def _decide_add_drop_request(
         raise ResourceNotFoundError
     [result] = await _admin_add_drop_request_reads(db, [refreshed])
     return result
+
+
+async def retention_report_counts(
+    db: AsyncSession,
+    *,
+    entry_year: int,
+    department: str | None = None,
+    college: str | None = None,
+) -> tuple[tuple[int, int, int, int], dict[uuid.UUID, int]]:
+    """Cohort size, movements, and enrolled count per term (US-RPT-002)."""
+    summary = await repository.retention_cohort_summary(
+        db, entry_year=entry_year, department=department, college=college
+    )
+    by_term = await repository.retention_enrolled_by_term(
+        db, entry_year=entry_year, department=department, college=college
+    )
+    return summary, by_term

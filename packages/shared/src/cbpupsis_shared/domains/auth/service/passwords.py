@@ -265,7 +265,13 @@ def stage_password_changed_notice(db: AsyncSession, user_id: uuid.UUID) -> None:
     """
     publish_transactional(
         db,
-        Event(name="auth.password_changed", payload={"user_id": str(user_id)}),
+        Event(
+            name="auth.password_changed",
+            payload={
+                "user_id": str(user_id),
+                "changed_at": datetime.now(UTC).isoformat(),
+            },
+        ),
     )
 
 
@@ -355,6 +361,15 @@ async def change_password(
             target_id=user_id,
             prior_state={"sessions": "previous"},
             new_state={"sessions": "replaced"},
+        )
+    else:
+        # The owner activity feed reads this row as "Password changed successfully."
+        audit_service.stage_record(
+            db,
+            action="auth.password_changed",
+            actor_id=user_id,
+            ip_address=ip_address,
+            outcome="success",
         )
     return await issue_pair(db, user_id, claims=claims)
 
