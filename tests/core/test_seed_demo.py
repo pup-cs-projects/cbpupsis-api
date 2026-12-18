@@ -81,6 +81,18 @@ async def test_every_demo_account_signs_in(
     assert admin.status_code == 200, admin.text
     await _verify(client, f"{AUTH}/admin/mfa/verify", admin.json())
 
+    for email in (
+        "demo-dean@example.com",
+        "demo-dean-caf@example.com",
+        "demo-chair@example.com",
+        "demo-finance@example.com",
+    ):
+        scoped = await client.post(
+            f"{AUTH}/admin/login", json={"email": email, "password": password}
+        )
+        assert scoped.status_code == 200, f"{email}: {scoped.text}"
+        await _verify(client, f"{AUTH}/admin/mfa/verify", scoped.json())
+
     superadmin = await client.post(
         f"{AUTH}/superadmin/login",
         json={"email": "demo-superadmin@example.com", "password": password},
@@ -110,3 +122,42 @@ async def test_rerun_restores_a_changed_password(
         },
     )
     assert admin.status_code == 200, admin.text
+
+
+async def test_scoped_admins_carry_their_position_and_scope(
+    db: AsyncSession, client: AsyncClient, monkeypatch
+) -> None:
+    from sqlalchemy import select
+
+    from cbpupsis_database.models.users import AdminProfile, User
+
+    await _seed(db, monkeypatch)
+    rows = await db.execute(
+        select(
+            User.email,
+            AdminProfile.position,
+            AdminProfile.department,
+            AdminProfile.college,
+        )
+        .join(AdminProfile, AdminProfile.user_id == User.id)
+        .where(User.email.like("demo-%"))
+    )
+    scope = {
+        email: (str(position), department or college)
+        for email, position, department, college in rows
+    }
+    ccis = "College of Computer and Information Sciences"
+    assert scope["demo-dean@example.com"][1] == ccis
+    assert scope["demo-dean-caf@example.com"][1] == "College of Accountancy and Finance"
+    assert scope["demo-chair@example.com"][1] == "Computer Science"
+    assert "dean" in scope["demo-dean@example.com"][0]
+    assert "chairperson" in scope["demo-chair@example.com"][0]
+    assert "finance" in scope["demo-finance@example.com"][0]
+
+
+async def test_refuses_a_production_deploy_target(monkeypatch) -> None:
+    monkeypatch.setenv("ENVIRONMENT_NAME", "prod")
+    code = await seed_demo.seed_demo(
+        seed_demo.DEFAULT_PASSWORD, seed_demo.DEFAULT_TOTP_SECRET
+    )
+    assert code == 1
