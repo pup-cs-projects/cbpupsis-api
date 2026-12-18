@@ -22,6 +22,20 @@ class ShiftRequestCreate(BaseModel):
     reason: str = Field(min_length=1, max_length=2000)
 
 
+class ShiftTargetProgramRead(BaseModel):
+    """An active program the signed-in student may name as a shift target."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: uuid.UUID
+    code: str = Field(description="Program code to send as targetProgramCode.")
+    name: str
+    department: str
+    college: str | None = Field(
+        default=None, description="Owning college, or null when not recorded."
+    )
+
+
 class ShiftRequestDecision(BaseModel):
     """Payload to record a release, acceptance, application, or rejection."""
 
