@@ -13,14 +13,16 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
-from httpx import AsyncClient
-from sqlalchemy import delete, event
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import delete, event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_api_student.domains.dashboard import service as dashboard_service
-from cbpupsis_database.models.academics import AcademicTerm
+from cbpupsis_database.models.academics import AcademicEvent, AcademicTerm
+from cbpupsis_database.models.announcements import Announcement
 from cbpupsis_database.models.audit import AuthAuditLog
 from cbpupsis_database.models.billing import StudentBillingAccount
 from cbpupsis_database.models.curriculum import (
@@ -35,13 +37,47 @@ from cbpupsis_database.models.enrollment import (
     TermEnrollment,
 )
 from cbpupsis_database.models.grading import StudentTermGPA
+from cbpupsis_database.models.iam import (
+    Group,
+    GroupPolicy,
+    Permission,
+    Policy,
+    PolicyPermission,
+    Role,
+    UserGroup,
+)
 from cbpupsis_database.models.sections import CourseSection
 from cbpupsis_database.models.users import StudentProfile, User, UserProfile
 from cbpupsis_shared.domains.auth.security import hash_password
+from cbpupsis_shared.domains.billing.exceptions import BillingAccountUnavailableError
+from cbpupsis_shared.domains.grading.exceptions import GradeRecordUnavailableError
+from cbpupsis_shared.domains.iam.constants import STUDENT_GROUP
+from main import app
+from scripts.seed_iam import GROUPS, POLICIES
 
 DASHBOARD_URL = "/api/v1/student/dashboard"
 LOGIN_URL = "/api/v1/auth/student/login"
 TEST_PASSWORD = "StudentPassword123!"
+
+
+async def _student_group_id(db: AsyncSession) -> int:
+    """The student group, holding the dashboard grant the seed gives it."""
+    group = await db.scalar(select(Group).where(Group.name == STUDENT_GROUP))
+    if group is not None:
+        return group.id
+    group = Group(name=STUDENT_GROUP)
+    policy = Policy(name="DashboardReader")
+    permission = Permission(action="ReadDashboard", description="Read it")
+    db.add_all([group, policy, permission])
+    await db.flush()
+    db.add_all(
+        [
+            PolicyPermission(policy_id=policy.id, permission_id=permission.id),
+            GroupPolicy(group_id=group.id, policy_id=policy.id),
+        ]
+    )
+    await db.flush()
+    return group.id
 
 
 async def _create_student(
@@ -57,6 +93,7 @@ async def _create_student(
     enrollment_status: str = "ENROLLED",
     has_financial_hold: bool = False,
     has_academic_hold: bool = False,
+    granted: bool = True,
 ) -> tuple[User, str]:
     """Helper to create a full student user and active session token."""
     email = email or f"student_{student_number.replace('-', '_')}@example.com"
@@ -68,6 +105,8 @@ async def _create_student(
     )
     db.add(user)
     await db.flush()
+    if granted:
+        db.add(UserGroup(user_id=user.id, group_id=await _student_group_id(db)))
 
     birthdate = date(2003, 5, 14)
     db.add(
@@ -107,6 +146,24 @@ async def _create_student(
     return user, TEST_PASSWORD
 
 
+async def _current_term(db: AsyncSession) -> AcademicTerm:
+    now = datetime.now(UTC)
+    term = AcademicTerm(
+        academic_year="2026-2027",
+        semester="First Semester",
+        start_date=now.date() - timedelta(days=30),
+        end_date=now.date() + timedelta(days=90),
+        is_current=True,
+        regular_enrollment_start=now - timedelta(days=40),
+        regular_enrollment_end=now - timedelta(days=30),
+        add_drop_deadline=now - timedelta(days=20),
+        grade_submission_deadline=now + timedelta(days=100),
+    )
+    db.add(term)
+    await db.commit()
+    return term
+
+
 async def _get_student_headers(
     client: AsyncClient, student_number: str
 ) -> dict[str, str]:
@@ -135,6 +192,7 @@ class TestStudentDashboardAcceptanceCriteria:
         Shows name, student number, programme, year level, enrollment status, term.
         """
         student_num = "2021-00456-MN-0"
+        await _current_term(db)
         await _create_student(
             db,
             student_number=student_num,
@@ -453,12 +511,11 @@ class TestStudentDashboardAcceptanceCriteria:
         assert str(user_b.id) not in text_payload
         assert "Student Beta" not in text_payload
 
-        # Requesting student B's record with Student A session answers 404, never 403
+        # There is no path that takes another student's id.
         resp_probe = await client.get(
             f"/api/v1/student/{student_b}/dashboard", headers=headers_a
         )
         assert resp_probe.status_code == 404
-        assert resp_probe.json()["code"] == "RESOURCE_NOT_FOUND"
 
     async def test_ac_101_7_periods_days_remaining(
         self, client: AsyncClient, db: AsyncSession
@@ -645,24 +702,27 @@ class TestNonFunctionalRequirementsAndArchitecture:
     async def test_partial_failure_resilience(
         self, client: AsyncClient, db: AsyncSession
     ) -> None:
-        """Reliability: Fail one upstream panel and assert the rest still renders."""
+        """AC-STU-001.13: a panel that fails says so; the rest still renders."""
         student_num = "2021-00555-MN-0"
         await _create_student(db, student_number=student_num)
         headers = await _get_student_headers(client, student_num)
 
         with patch(
             "cbpupsis_shared.domains.billing.client.get_student_holds_read_only",
-            side_effect=RuntimeError("Billing service temporary outage"),
+            side_effect=BillingAccountUnavailableError(),
         ):
             resp = await client.get(DASHBOARD_URL, headers=headers)
             assert resp.status_code == 200, resp.text
             data = resp.json()["data"]
             assert data["student"]["student_number"] == student_num
-            assert data["holds"] == []
+            assert data["holds"] is None
+            assert data["panel_errors"] == {
+                "holds": "We could not check your holds right now."
+            }
             assert data["standing"]["value"] == "Good Standing"
 
     async def test_error_scenarios(self, client: AsyncClient, db: AsyncSession) -> None:
-        """Errors: 400 INVALID_INPUT, 401 UNAUTHORIZED, 404 RESOURCE_NOT_FOUND."""
+        """Errors: 400 INVALID_INPUT and 401 UNAUTHORIZED."""
         student_num = "2021-00666-MN-0"
         await _create_student(db, student_number=student_num)
         headers = await _get_student_headers(client, student_num)
@@ -692,9 +752,215 @@ class TestNonFunctionalRequirementsAndArchitecture:
         assert invalid_year.status_code == 400
         assert invalid_year.json()["code"] == "INVALID_INPUT"
 
-        # 5. 404 Resource Not Found when requesting someone else's dashboard
-        other_resp = await client.get(
-            "/api/v1/student/non-existent-id/dashboard", headers=headers
+
+@pytest.mark.asyncio
+class TestNothingIsMadeUp:
+    """api#150: what could not be read is null with a message, never a value."""
+
+    async def _data(self, client: AsyncClient, number: str) -> dict:
+        headers = await _get_student_headers(client, number)
+        resp = await client.get(DASHBOARD_URL, headers=headers)
+        assert resp.status_code == 200, resp.text
+        return resp.json()["data"]
+
+    async def test_ac_stu_001_2_no_term_is_null_with_a_message(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        number = "2021-01001-MN-0"
+        await _create_student(db, student_number=number)
+        data = await self._data(client, number)
+        assert data["current_term"] is None
+        assert data["enrollment"] is None
+        assert data["periods"] == data["events"] == []
+        assert data["empty_states"]["current_term"]
+        assert data["empty_states"]["enrollment"]
+        assert data["panel_errors"] == {}
+
+    async def test_ac_stu_001_3_zero_balance_is_shown_as_zero(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        """An office hold with nothing owed shows 0.00; no debt is invented."""
+        number = "2021-01002-MN-0"
+        await _create_student(
+            db, student_number=number, has_financial_hold=True, has_academic_hold=True
         )
-        assert other_resp.status_code == 404
-        assert other_resp.json()["code"] == "RESOURCE_NOT_FOUND"
+        holds = (await self._data(client, number))["holds"]
+        assert [(h["type"], h["amount_outstanding"]) for h in holds] == [
+            ("ACADEMIC", "0.00")
+        ]
+
+    async def test_ac_stu_001_4_no_curriculum_load_is_null_with_a_message(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        number = "2021-01003-MN-0"
+        await _current_term(db)
+        await _create_student(db, student_number=number)
+        data = await self._data(client, number)
+        enrollment = data["enrollment"]
+        assert enrollment["prescribed_load"] is None
+        assert enrollment["effective_ceiling"] is None
+        assert enrollment["unit_ceiling"] is None
+        assert Decimal(enrollment["enrolled_units"]) == 0
+        assert "no prescribed load" in data["empty_states"]["enrollment"]
+        assert data["panel_errors"] == {}
+
+    async def test_ac_stu_001_13_failed_standing_never_says_good_standing(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        number = "2021-01004-MN-0"
+        await _current_term(db)
+        await _create_student(db, student_number=number)
+        with patch(
+            "cbpupsis_shared.domains.academic_standing.client."
+            "get_student_scholastic_standing",
+            side_effect=GradeRecordUnavailableError(),
+        ):
+            data = await self._data(client, number)
+        assert data["standing"] is None
+        # The unit ceiling depends on the standing, so it is unknown too.
+        assert data["enrollment"] is None
+        assert set(data["panel_errors"]) == {"standing", "enrollment"}
+
+    async def test_ac_stu_001_13_failed_identity_never_says_year_one(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        number = "2021-01005-MN-0"
+        await _current_term(db)
+        await _create_student(db, student_number=number)
+        with patch(
+            "cbpupsis_shared.domains.users.client.get_student_profile",
+            return_value=None,
+        ):
+            data = await self._data(client, number)
+        assert data["student"] is None
+        assert data["holds"] is None
+        assert data["enrollment"] is None
+        assert set(data["panel_errors"]) == {"student", "holds", "enrollment"}
+
+    async def test_ac_stu_001_13_failed_term_read_is_not_an_empty_term(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        number = "2021-01006-MN-0"
+        await _create_student(db, student_number=number)
+        with patch(
+            "cbpupsis_shared.domains.academics.client.get_current_term",
+            side_effect=GradeRecordUnavailableError(),
+        ):
+            data = await self._data(client, number)
+        assert data["current_term"] is None
+        assert data["holds"] is None
+        assert set(data["panel_errors"]) == {
+            "current_term",
+            "holds",
+            "enrollment",
+            "periods",
+            "events",
+        }
+        assert data["empty_states"]["current_term"] is None
+        assert data["empty_states"]["events"] is None
+
+    async def test_ac_stu_001_13_unexpected_error_is_a_500(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        number = "2021-01007-MN-0"
+        await _create_student(db, student_number=number)
+        headers = await _get_student_headers(client, number)
+        transport = ASGITransport(app=app, raise_app_exceptions=False)
+        with patch(
+            "cbpupsis_shared.domains.billing.client.get_student_holds_read_only",
+            side_effect=RuntimeError("a bug"),
+        ):
+            async with AsyncClient(transport=transport, base_url="http://test") as ac:
+                resp = await ac.get(DASHBOARD_URL, headers=headers)
+        assert resp.status_code == 500
+        assert "a bug" not in resp.text
+
+
+@pytest.mark.asyncio
+class TestOneGuardedPath:
+    """api#171: one path, one permission, never cached, students' news only."""
+
+    async def test_ac_stu_001_6_permission_is_required(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        number = "2021-02001-MN-0"
+        await _create_student(db, student_number=number, granted=False)
+        headers = await _get_student_headers(client, number)
+        resp = await client.get(DASHBOARD_URL, headers=headers)
+        assert resp.status_code == 403
+        assert "standing" not in resp.text
+
+    async def test_ac_stu_001_6_the_seed_grants_it_to_students(self) -> None:
+        assert "DashboardReader" in GROUPS[STUDENT_GROUP]
+        assert POLICIES["DashboardReader"] == ["ReadDashboard"]
+
+    async def test_ac_stu_001_6_one_path_and_never_cached(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        number = "2021-02002-MN-0"
+        await _create_student(db, student_number=number)
+        headers = await _get_student_headers(client, number)
+        resp = await client.get(DASHBOARD_URL, headers=headers)
+        assert resp.headers["cache-control"] == "private, no-store"
+        for old in ("me", number):
+            gone = await client.get(f"/api/v1/student/{old}/dashboard", headers=headers)
+            assert gone.status_code == 404
+
+    async def test_ac_stu_001_8_only_current_student_announcements(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        number = "2021-02003-MN-0"
+        user, _ = await _create_student(db, student_number=number)
+        roles = {code: Role(code=code, name=code) for code in ("student", "faculty")}
+        db.add_all(roles.values())
+        await db.flush()
+        now = datetime.now(UTC)
+        for title, role, published in (
+            ("Everyone", None, now - timedelta(days=1)),
+            ("Students", roles["student"].id, now - timedelta(days=2)),
+            ("Faculty only", roles["faculty"].id, now - timedelta(days=1)),
+            ("Scheduled", None, now + timedelta(days=1)),
+        ):
+            db.add(
+                Announcement(
+                    author_id=user.id,
+                    title=title,
+                    content="Text",
+                    target_role_id=role,
+                    published_at=published,
+                    created_at=now,
+                )
+            )
+        await db.commit()
+        headers = await _get_student_headers(client, number)
+        data = (await client.get(DASHBOARD_URL, headers=headers)).json()["data"]
+        titles = [row["title"] for row in data["announcements"]]
+        assert titles == ["Everyone", "Students"]
+
+    async def test_ac_stu_001_9_finished_events_are_left_out(
+        self, client: AsyncClient, db: AsyncSession
+    ) -> None:
+        number = "2021-02004-MN-0"
+        await _create_student(db, student_number=number)
+        term = await _current_term(db)
+        today = datetime.now(ZoneInfo("Asia/Manila")).date()
+        day = timedelta(days=1)
+        for title, start, end in (
+            ("Finished", today - 5 * day, today - day),
+            ("Finished one day", today - day, None),
+            ("Running", today - 3 * day, today),
+            ("Coming", today + day, None),
+        ):
+            db.add(
+                AcademicEvent(
+                    academic_term_id=term.id,
+                    title=title,
+                    start_date=start,
+                    end_date=end,
+                    event_type="HOLIDAY",
+                )
+            )
+        await db.commit()
+        headers = await _get_student_headers(client, number)
+        data = (await client.get(DASHBOARD_URL, headers=headers)).json()["data"]
+        assert [row["title"] for row in data["events"]] == ["Running", "Coming"]
