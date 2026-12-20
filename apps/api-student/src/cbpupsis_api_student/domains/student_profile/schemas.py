@@ -4,7 +4,51 @@ from __future__ import annotations
 
 import uuid
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
+
+
+class StudentProfileUpdate(BaseModel):
+    """The contact fields a student may change. Send at least one.
+
+    Any other name is 422 VALIDATION_ERROR, and a locked field is 403
+    PROFILE_FIELD_LOCKED; both name the field.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str | None = Field(default=None, description="+639XXXXXXXXX or 09XXXXXXXXX.")
+    emailAddress: str | None = None
+    permanentAddress: str | None = None
+    currentAddress: str | None = None
+
+
+class EmergencyContactCreate(BaseModel):
+    """A new emergency contact. Email and address are optional."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    relationship: str
+    phone: str = Field(description="+639XXXXXXXXX or 09XXXXXXXXX.")
+    email: str | None = None
+    address: str | None = None
+    isPrimary: StrictBool = False
+
+
+class EmergencyContactUpdate(BaseModel):
+    """Changes to an emergency contact. Send at least one field.
+
+    A null email or address clears it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = None
+    relationship: str | None = None
+    phone: str | None = Field(default=None, description="+639XXXXXXXXX or 09XXXXXXXXX.")
+    email: str | None = None
+    address: str | None = None
+    isPrimary: StrictBool | None = None
 
 
 class ProfileFieldEntry(BaseModel):

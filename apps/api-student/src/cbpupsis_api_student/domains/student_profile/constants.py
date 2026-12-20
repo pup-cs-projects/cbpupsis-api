@@ -5,6 +5,11 @@ from __future__ import annotations
 import re
 from zoneinfo import ZoneInfo
 
+#: ``ReadProfile`` and ``UpdateProfile`` live in the users domain's constants.
+CREATE_EMERGENCY_CONTACT = "CreateEmergencyContact"
+UPDATE_EMERGENCY_CONTACT = "UpdateEmergencyContact"
+DELETE_EMERGENCY_CONTACT = "DeleteEmergencyContact"
+
 PETITION_ROUTE = "/api/v1/student/petitions/record-correction"
 
 #: 2 MB upload ceiling (AC-STU-002.6, AC-STU-002.7).
@@ -46,61 +51,38 @@ MALWARE_SIGNATURES: tuple[bytes, ...] = (
 SCRIPT_PREFIXES: tuple[bytes, ...] = (b"#!",)
 
 #: Master demographic and academic fields locked against self-service edits
-#: (BR-STAT-004, AC-102.3). Maps accepted input names to canonical camelCase.
-LOCKED_FIELD_ALIASES: dict[str, str] = {
-    "studentId": "studentId",
-    "student_id": "studentId",
-    "studentNumber": "studentId",
-    "student_number": "studentId",
-    "firstName": "firstName",
-    "first_name": "firstName",
-    "middleName": "middleName",
-    "middle_name": "middleName",
-    "lastName": "lastName",
-    "last_name": "lastName",
-    "legalName": "legalName",
-    "legal_name": "legalName",
-    "fullName": "fullName",
-    "full_name": "fullName",
-    "birthdate": "birthdate",
-    "birthDate": "birthdate",
-    "birth_date": "birthdate",
-    "gender": "gender",
-    "civilStatus": "civilStatus",
-    "civil_status": "civilStatus",
-    "program": "program",
-    "programme": "program",
-    "programCode": "programCode",
-    "program_code": "programCode",
-    "catalogYear": "catalogYear",
-    "catalog_year": "catalogYear",
-    "curriculumYear": "catalogYear",
-    "curriculum_year": "catalogYear",
-    "yearLevel": "yearLevel",
-    "year_level": "yearLevel",
-    "enrollmentStatus": "enrollmentStatus",
-    "enrollment_status": "enrollmentStatus",
+#: (BR-STAT-004, AC-STU-002.3), by the names the profile read returns.
+LOCKED_FIELDS: frozenset[str] = frozenset(
+    {
+        "studentId",
+        "firstName",
+        "middleName",
+        "lastName",
+        "birthdate",
+        "gender",
+        "civilStatus",
+        "program",
+        "programCode",
+        "catalogYear",
+        "yearLevel",
+        "enrollmentStatus",
+    }
+)
+
+#: The ``UserProfile`` column behind each editable profile field.
+EDITABLE_FIELD_COLUMNS: dict[str, str] = {
+    "phone": "phone_number",
+    "emailAddress": "personal_email",
+    "permanentAddress": "home_address",
+    "currentAddress": "current_address",
 }
 
-#: Editable profile fields mapped to (canonical_field_name, UserProfile column).
-EDITABLE_FIELD_COLUMNS: dict[str, tuple[str, str]] = {
-    "phone": ("phone", "phone_number"),
-    "phoneNumber": ("phone", "phone_number"),
-    "phone_number": ("phone", "phone_number"),
-    "mobile": ("phone", "phone_number"),
-    "contactNumber": ("phone", "phone_number"),
-    "contact_number": ("phone", "phone_number"),
-    "email": ("emailAddress", "personal_email"),
-    "emailAddress": ("emailAddress", "personal_email"),
-    "email_address": ("emailAddress", "personal_email"),
-    "personalEmail": ("emailAddress", "personal_email"),
-    "personal_email": ("emailAddress", "personal_email"),
-    "permanentAddress": ("permanentAddress", "home_address"),
-    "permanent_address": ("permanentAddress", "home_address"),
-    "homeAddress": ("permanentAddress", "home_address"),
-    "home_address": ("permanentAddress", "home_address"),
-    "mailingAddress": ("permanentAddress", "home_address"),
-    "mailing_address": ("permanentAddress", "home_address"),
-    "currentAddress": ("currentAddress", "current_address"),
-    "current_address": ("currentAddress", "current_address"),
-}
+#: How the audit trail masks each personal field (BR-AUTH-007). Any other field
+#: is hidden whole unless it is listed in AUDIT_PLAIN_FIELDS.
+AUDIT_PHONE_FIELDS: frozenset[str] = frozenset({"phone"})
+AUDIT_EMAIL_FIELDS: frozenset[str] = frozenset({"email", "emailAddress"})
+
+#: Fields that are not personal data, so the audit trail keeps them as they are.
+AUDIT_PLAIN_FIELDS: frozenset[str] = frozenset(
+    {"id", "isPrimary", "relationship", "avatarUrl"}
+)

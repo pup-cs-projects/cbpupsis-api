@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 import uuid
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
@@ -25,6 +27,14 @@ from cbpupsis_core.events import Event
 from cbpupsis_core.exceptions import ForbiddenError
 from cbpupsis_core.pagination import Page
 from cbpupsis_database.models.users import AdminPosition, User
+from cbpupsis_database.pii import (
+    PiiDecryptionError,
+    PiiKeyMissingError,
+    current_pii_prefix,
+    decrypt_pii,
+    encrypt_pii,
+    pii_key_id,
+)
 from cbpupsis_shared.domains.audit import client as audit_client
 from cbpupsis_shared.domains.auth import client as auth_client
 from cbpupsis_shared.domains.auth.exceptions import SuperadminRoleRequiredError
@@ -46,6 +56,7 @@ from cbpupsis_shared.domains.users.constants import (
     EDITABLE_PROFILE_FIELDS,
     LIST_ROLE_GROUPS,
     MANAGE_USER,
+    PII_BATCH_SIZE,
     READ_ALL_USER,
     REQUIRED_ONBOARDING_FIELDS,
     USER_EXPORT_BATCH_SIZE,
@@ -80,6 +91,8 @@ from cbpupsis_shared.domains.users.schemas import (
     UserProfileRead,
 )
 from cbpupsis_shared.outbox import publish_transactional
+
+logger = logging.getLogger(__name__)
 
 
 async def record_identity(db: AsyncSession, student_id: uuid.UUID):
@@ -961,7 +974,13 @@ async def stage_create_emergency_contact(
     address: str | None = None,
     is_primary: bool = False,
 ) -> EmergencyContactRead:
-    """Stage a new emergency contact while maintaining exactly one primary."""
+    """Stage a new emergency contact while maintaining exactly one primary.
+
+    The account row is locked first, so two requests cannot both choose a
+    primary. The old primary is unmarked in its own flush: the database allows
+    one per student at every statement, not only at commit.
+    """
+    await repository.get_user_for_update(db, user_id)
     existing = await repository.list_emergency_contacts(db, user_id)
     has_primary = any(c.is_primary for c in existing)
     make_primary = is_primary or not existing or not has_primary
@@ -969,6 +988,7 @@ async def stage_create_emergency_contact(
         for other in existing:
             if other.is_primary:
                 repository.update_emergency_contact(other, is_primary=False)
+        await db.flush()
     contact = repository.add_emergency_contact(
         db,
         user_id=user_id,
@@ -986,7 +1006,14 @@ async def stage_create_emergency_contact(
 async def stage_update_emergency_contact(
     db: AsyncSession, contact_id: uuid.UUID, **fields: object
 ) -> EmergencyContactRead | None:
-    """Stage changes onto an emergency contact while maintaining one primary."""
+    """Stage changes onto an emergency contact while maintaining one primary.
+
+    Locks and flushes as :func:`stage_create_emergency_contact` does.
+    """
+    contact = await repository.get_emergency_contact(db, contact_id)
+    if contact is None:
+        return None
+    await repository.get_user_for_update(db, contact.user_id)
     contact = await repository.get_emergency_contact(db, contact_id)
     if contact is None:
         return None
@@ -997,8 +1024,11 @@ async def stage_update_emergency_contact(
             for other in others:
                 if other.is_primary:
                     repository.update_emergency_contact(other, is_primary=False)
+            await db.flush()
         elif contact.is_primary:
             if others:
+                repository.update_emergency_contact(contact, is_primary=False)
+                await db.flush()
                 repository.update_emergency_contact(others[0], is_primary=True)
             else:
                 fields["is_primary"] = True
@@ -1011,6 +1041,10 @@ async def stage_delete_emergency_contact(
     db: AsyncSession, contact_id: uuid.UUID
 ) -> EmergencyContactRead | None:
     """Stage deletion of an emergency contact, promoting a remaining one if needed."""
+    contact = await repository.get_emergency_contact(db, contact_id)
+    if contact is None:
+        return None
+    await repository.get_user_for_update(db, contact.user_id)
     contact = await repository.get_emergency_contact(db, contact_id)
     if contact is None:
         return None
@@ -1393,3 +1427,86 @@ async def stage_update_student_program(
         previous_curriculum_id,
         StudentProfileRead.model_validate(profile),
     )
+
+
+async def _encrypted_batches(
+    db: AsyncSession, *, stale_prefix: str | None
+) -> AsyncIterator[tuple[Any, Any, list[tuple[uuid.UUID, dict[str, str]]]]]:
+    """Walk every table with encrypted columns in primary key order."""
+    for table, key in repository.ENCRYPTED_TABLES:
+        after: uuid.UUID | None = None
+        while rows := await repository.list_encrypted_rows(
+            db,
+            table,
+            key,
+            after=after,
+            limit=PII_BATCH_SIZE,
+            stale_prefix=stale_prefix,
+        ):
+            yield table, key, rows
+            after = rows[-1][0]
+
+
+async def reencrypt_pii(db: AsyncSession) -> int:
+    """Rewrite plain text and old-key personal data with the current key.
+
+    Returns the rows changed. Commits after each batch and skips what is already
+    current, so it can be stopped and run again at any time. A value that cannot
+    be read is left exactly as it is; the rest are still converted, and then
+    this raises so nobody retires a key a row still needs.
+    """
+    prefix = current_pii_prefix()
+    changed = contended = unreadable = 0
+    missing: set[str] = set()
+    async for table, key, rows in _encrypted_batches(db, stale_prefix=prefix):
+        for row_id, stored in rows:
+            replacement: dict[str, str] = {}
+            for name, value in stored.items():
+                if value.startswith(prefix):
+                    continue
+                try:
+                    replacement[name] = encrypt_pii(decrypt_pii(value))
+                except PiiDecryptionError as exc:
+                    unreadable += 1
+                    if isinstance(exc, PiiKeyMissingError):
+                        missing.add(exc.key_id)
+            if not replacement:
+                continue
+            if await repository.replace_encrypted_values(
+                db, table, key, row_id, stored=stored, replacement=replacement
+            ):
+                changed += 1
+            else:
+                contended += 1
+        await db.commit()
+
+    logger.info(
+        "pii.reencrypted",
+        extra={"changed": changed, "contended": contended, "unreadable": unreadable},
+    )
+    if unreadable:
+        raise PiiDecryptionError(
+            f"{unreadable} stored personal data value(s) could not be read and were "
+            f"left unchanged ({changed} row(s) converted). "
+            f"Key ids not configured: {', '.join(sorted(missing)) or 'none'}."
+        )
+    return changed
+
+
+async def count_pii_by_key(db: AsyncSession) -> tuple[dict[str, int], int]:
+    """Open every stored personal data value and count them by key id.
+
+    Returns the counts (``plain`` for values not encrypted yet) and how many
+    could not be read. Read only.
+    """
+    counts: Counter[str] = Counter()
+    unreadable = 0
+    async for _table, _key, rows in _encrypted_batches(db, stale_prefix=None):
+        for _row_id, stored in rows:
+            for value in stored.values():
+                try:
+                    counts[pii_key_id(value) or "plain"] += 1
+                    decrypt_pii(value)
+                except PiiDecryptionError:
+                    unreadable += 1
+    return dict(counts), unreadable

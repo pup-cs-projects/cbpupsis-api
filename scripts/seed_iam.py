@@ -134,6 +134,9 @@ PERMISSIONS: list[tuple[str, str]] = [
     ),
     ("ReadProfile", "Read your own profile"),
     ("UpdateProfile", "Update editable fields on your own profile"),
+    ("CreateEmergencyContact", "Add an emergency contact to your own profile"),
+    ("UpdateEmergencyContact", "Update your own emergency contacts"),
+    ("DeleteEmergencyContact", "Delete your own emergency contacts"),
     ("ReadAcademicStanding", "Read your own stored academic standing"),
     ("CreateStandingAppeal", "File an appeal against your academic standing"),
     ("ReadStandingAppeal", "Read academic standing appeals within your scope"),
@@ -220,6 +223,11 @@ POLICIES: dict[str, list[str]] = {
     "FeeStructureAdmin": ["ManageFeeStructure"],
     "FinancialReportReader": ["ReadFinancialReport"],
     "ProfileAuthor": ["ReadProfile", "UpdateProfile"],
+    "EmergencyContactAuthor": [
+        "CreateEmergencyContact",
+        "UpdateEmergencyContact",
+        "DeleteEmergencyContact",
+    ],
     "FacultyEvaluationAuthor": ["CreateFacultyEvaluation"],
     "FacultyEvaluationReader": ["ReadAllFacultyEvaluation"],
     "AcademicStandingReader": ["ReadAcademicStanding"],
@@ -304,6 +312,8 @@ GROUPS: dict[str, list[str]] = {
     ],
     # Superadmin-created student accounts join this group.
     STUDENT_GROUP: [
+        "ProfileAuthor",
+        "EmergencyContactAuthor",
         "GradeReader",
         "TranscriptReader",
         "ScheduleReader",
