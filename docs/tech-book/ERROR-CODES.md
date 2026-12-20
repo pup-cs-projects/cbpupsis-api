@@ -30,6 +30,7 @@ answers them 403 `AUTH_INSUFFICIENT_ROLE`. Session and MFA contracts also apply.
 |---|---|---|
 | 409 | `SHIFT_HOLD_OPEN` | The student has one or more unresolved holds blocking a shift filing. `details.holds` lists the open holds. |
 | 409 | `SHIFT_REQUEST_ALREADY_OPEN` | The student already has an open shift request (`PENDING_RELEASE`, `PENDING_ACCEPTANCE`, or `PENDING_REGISTRAR`). `details` includes `requestId` and `state`. |
+| 409 | `SHIFT_TARGET_CURRICULUM_MISSING` | The Registrar applied a shift to a program with no active curriculum. Nothing is saved; publish a curriculum, then apply again. `details` includes `targetProgramCode`. |
 | 409 | `APPROVAL_OUT_OF_ORDER` | Decision attempted at the wrong workflow step or by a Dean outside that step's college. |
 | 409 | `REQUEST_ALREADY_DECIDED` | Decision attempted on an already applied or rejected shift request. |
 | 422 | `DECISION_REMARKS_REQUIRED` | Rejection attempted without non-blank remarks. |
@@ -49,7 +50,7 @@ The list answers only the caller's own requests, so it has no 404. Missing
 
 | HTTP | Code | Meaning |
 |---|---|---|
-| 404 | `RESOURCE_NOT_FOUND` | Existing shared code: the section has no posted final grade of the caller's, the appeal belongs to another student, the faculty member is not the faculty of record, or the appeal is not escalated or is outside the Chair's department. Nothing is saved. |
+| 404 | `RESOURCE_NOT_FOUND` | Existing shared code: the section has no posted final grade of the caller's, the appeal belongs to another student, the faculty member is not the faculty of record, or the appeal is not escalated or is outside the admin's department or college. The evidence downloads (`GET /api/v1/faculty/grade-appeals/{appealId}/evidence` and the same path under `/admin`) answer it for the same cases. Nothing is saved. |
 | 413 | `FILE_TOO_LARGE` | The evidence file is over 5 MB. Returns `field: "file"`, `acceptedFormats`, and `maxBytes`. Nothing is saved. |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | The evidence content is not a valid PDF, JPEG, or PNG (the file name and declared type are ignored). Same extra fields as above. Nothing is saved. |
 | 422 | `VALIDATION_ERROR` | The reason is empty or over 4000 characters. Returns `field: "reason"`. Nothing is saved. |

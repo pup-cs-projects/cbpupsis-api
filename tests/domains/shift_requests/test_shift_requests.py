@@ -36,6 +36,7 @@ from cbpupsis_database.models.users import AdminProfile, StudentProfile, User
 from cbpupsis_shared.domains.auth.constants import ROLE_ADMIN, ROLE_STUDENT
 from cbpupsis_shared.domains.auth.security import hash_password
 from cbpupsis_shared.domains.auth.service.tokens import issue_role_session
+from cbpupsis_shared.domains.curriculum import client as curriculum_client
 from cbpupsis_shared.domains.iam import service as iam_service
 from cbpupsis_shared.domains.iam.constants import (
     ADMIN_GROUP,
@@ -45,7 +46,7 @@ from cbpupsis_shared.domains.shift_requests.constants import (
     SHIFT_REQUEST_DECIDED_EVENT,
 )
 from cbpupsis_shared.domains.users.constants import POSITION_GROUPS
-from scripts import seed_iam
+from scripts import seed_demo, seed_iam
 
 STUDENT_SHIFT = "/api/v1/student/shift-requests"
 ADMIN_SHIFT = "/api/v1/admin/shift-requests"
@@ -843,3 +844,95 @@ async def test_ac_form_004_7_dean_lists_requests_leaving_or_entering_own_college
     stu_admin = await client.get(ADMIN_SHIFT, headers=shift_env["student_a_headers"])
     assert stu_admin.status_code == 403
     assert stu_admin.json()["code"] == "AUTH_INSUFFICIENT_ROLE"
+
+
+async def _file_and_release(client, env, *, code: str, accept_by: str) -> str:
+    filed = await client.post(
+        STUDENT_SHIFT,
+        json={"targetProgramCode": code, "reason": "Shift"},
+        headers=env["student_a_headers"],
+    )
+    assert filed.status_code == 201, filed.text
+    url = f"{ADMIN_SHIFT}/{filed.json()['requestId']}"
+    for decision, headers in (("RELEASE", "dean_ccis_headers"), ("ACCEPT", accept_by)):
+        moved = await client.patch(
+            url, json={"decision": decision}, headers=env[headers]
+        )
+        assert moved.status_code == 200, moved.text
+    return url
+
+
+async def test_apply_to_a_program_without_a_curriculum_is_a_clear_409(
+    client: AsyncClient, db: AsyncSession, shift_env: dict[str, object]
+) -> None:
+    # Read before the refusal: its rollback expires the fixture's rows.
+    student_id = shift_env["student_a"].id  # type: ignore[attr-defined]
+    old_program_id = shift_env["prog_a"].id  # type: ignore[attr-defined]
+    url = await _file_and_release(
+        client, shift_env, code="BSCE", accept_by="dean_ce_headers"
+    )
+    shift_env["curr_c_2024"].is_active = False  # type: ignore[attr-defined]
+    await db.commit()
+
+    refused = await client.patch(
+        url, json={"decision": "APPLY"}, headers=shift_env["registrar_headers"]
+    )
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["code"] == "SHIFT_TARGET_CURRICULUM_MISSING"
+    assert refused.json()["details"] == {"targetProgramCode": "BSCE"}
+    row = await db.get(
+        ShiftRequest, uuid.UUID(url.rsplit("/", 1)[1]), populate_existing=True
+    )
+    assert row is not None
+    assert row.state == "PENDING_REGISTRAR"
+    profile = await db.get(StudentProfile, student_id, populate_existing=True)
+    assert profile is not None
+    assert profile.program_id == old_program_id
+
+
+async def test_apply_succeeds_after_the_demo_curricula_are_seeded(
+    client: AsyncClient, db: AsyncSession, shift_env: dict[str, object]
+) -> None:
+    db.add(
+        Program(
+            code="BSA",
+            name="Bachelor of Science in Accountancy",
+            department="Accountancy",
+            college="CBA",
+            total_units_required=Decimal("176.0"),
+        )
+    )
+    await db.commit()
+    for _ in range(2):  # the staging deploy reruns it
+        await seed_demo._ensure_demo_curricula(db)
+
+    demo = list(
+        await db.scalars(
+            select(Curriculum).where(
+                Curriculum.curriculum_year == seed_demo.DEMO_CURRICULUM
+            )
+        )
+    )
+    assert len(demo) == 1, "BSCE already has a curriculum, so only BSA gets one"
+    assert shift_env["curr_c_2024"].is_active  # type: ignore[attr-defined]
+    for semester in ("First Semester", "Second Semester"):
+        load = await curriculum_client.get_prescribed_load(
+            db, curriculum_id=demo[0].id, year_level=1, semester=semester
+        )
+        assert load >= 14
+
+    url = await _file_and_release(
+        client, shift_env, code="BSA", accept_by="dean_cba_headers"
+    )
+    applied = await client.patch(
+        url, json={"decision": "APPLY"}, headers=shift_env["registrar_headers"]
+    )
+    assert applied.status_code == 200, applied.text
+    assert applied.json()["targetCurriculumId"] == str(demo[0].id)
+
+    # Once a real curriculum is published, new shifts must resolve to it.
+    db.add(Curriculum(program_id=demo[0].program_id, curriculum_year="2026"))
+    await db.commit()
+    await seed_demo._ensure_demo_curricula(db)
+    await db.refresh(demo[0])
+    assert demo[0].is_active is False
