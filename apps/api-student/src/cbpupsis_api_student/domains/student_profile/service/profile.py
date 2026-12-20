@@ -5,23 +5,21 @@ from __future__ import annotations
 import logging
 import sys
 import uuid
-from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_api_student.domains.student_profile.constants import (
     EDITABLE_FIELD_COLUMNS,
-    LOCKED_FIELD_ALIASES,
     PETITION_ROUTE,
 )
 from cbpupsis_api_student.domains.student_profile.exceptions import (
-    ProfileFieldLockedError,
     ProfileValidationError,
 )
 from cbpupsis_api_student.domains.student_profile.schemas import (
     EmergencyContactSummaryRead,
     ProfileFieldEntry,
     StudentProfileRead,
+    StudentProfileUpdate,
 )
 from cbpupsis_api_student.domains.student_profile.service._common import (
     stage_audit_row,
@@ -131,58 +129,35 @@ async def update_profile(
     db: AsyncSession,
     *,
     actor_id: uuid.UUID,
-    payload: dict[str, Any],
+    changes: StudentProfileUpdate,
     ip_address: str | None = None,
 ) -> StudentProfileRead:
-    """Validate and update editable profile fields atomically (AC-102.2..102.4)."""
-    raw_fields = (
-        payload["fields"]
-        if isinstance(payload.get("fields"), dict) and len(payload) == 1
-        else payload
-    )
-    if not isinstance(raw_fields, dict) or not raw_fields:
+    """Validate and save editable fields atomically (AC-STU-002.2, AC-STU-002.4)."""
+    submitted = changes.model_dump(exclude_unset=True)
+    if not submitted:
         raise ProfileValidationError(
             {"profile": "Provide at least one editable field to update."}
         )
 
-    locked = [
-        LOCKED_FIELD_ALIASES[key] for key in raw_fields if key in LOCKED_FIELD_ALIASES
-    ]
-    if locked:
-        raise ProfileFieldLockedError(locked)
-
     errors: dict[str, str] = {}
     planned_updates: list[tuple[str, str, str]] = []
-    for key, raw_val in raw_fields.items():
-        if key not in EDITABLE_FIELD_COLUMNS:
-            errors[key] = "Unknown or non-editable field."
-            continue
-        canonical_name, column_name = EDITABLE_FIELD_COLUMNS[key]
-        val = (
-            raw_val.get("value")
-            if isinstance(raw_val, dict) and "value" in raw_val
-            else raw_val
-        )
+    for name, value in submitted.items():
+        column_name = EDITABLE_FIELD_COLUMNS[name]
         if column_name == "phone_number":
-            cleaned = validate_philippine_mobile(val)
-            if cleaned is None:
-                errors[key] = (
-                    "Expected Philippine mobile format (+639XXXXXXXXX or 09XXXXXXXXX)."
-                )
-            else:
-                planned_updates.append((canonical_name, column_name, cleaned))
+            cleaned = validate_philippine_mobile(value)
+            expected = (
+                "Expected Philippine mobile format (+639XXXXXXXXX or 09XXXXXXXXX)."
+            )
         elif column_name == "personal_email":
-            cleaned = validate_email(val)
-            if cleaned is None:
-                errors[key] = "Expected a valid email address (e.g. name@example.com)."
-            else:
-                planned_updates.append((canonical_name, column_name, cleaned))
+            cleaned = validate_email(value)
+            expected = "Expected a valid email address (e.g. name@example.com)."
         else:
-            cleaned = validate_address(val)
-            if cleaned is None:
-                errors[key] = "Expected a non-empty mailing address."
-            else:
-                planned_updates.append((canonical_name, column_name, cleaned))
+            cleaned = validate_address(value)
+            expected = "Expected a non-empty mailing address."
+        if cleaned is None:
+            errors[name] = expected
+        else:
+            planned_updates.append((name, column_name, cleaned))
 
     if errors:
         raise ProfileValidationError(errors)
@@ -206,7 +181,7 @@ async def update_profile(
     apply_fn = getattr(facade_module, "_apply_profile_field", _apply_profile_field)
 
     try:
-        for canonical_name, column_name, new_value in planned_updates:
+        for name, column_name, new_value in planned_updates:
             prior_value = current_values.get(column_name)
             await apply_fn(db, actor_id, column_name, new_value)
             current_values[column_name] = new_value
@@ -216,7 +191,7 @@ async def update_profile(
                 actor_id=actor_id,
                 target_type="student_profile",
                 target_id=str(actor_id),
-                field=canonical_name,
+                field=name,
                 prior_value=prior_value,
                 new_value=new_value,
                 ip_address=ip_address,

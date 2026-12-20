@@ -47,6 +47,7 @@ __all__ = [
     "UserProfileRead",
     "admin_scope",
     "bind_students_for_curriculum_version",
+    "count_pii_by_key",
     "count_students_by_curriculum",
     "faculty_roster_identities",
     "find_account_problems",
@@ -70,6 +71,7 @@ __all__ = [
     "lock_role_subject",
     "overload_student_identities",
     "record_identity",
+    "reencrypt_pii",
     "save_admin_profile",
     "schedule_identity",
     "schedule_names",
@@ -356,3 +358,17 @@ async def stage_update_student_program(
         program_id=program_id,
         curriculum_id=curriculum_id,
     )
+
+
+async def reencrypt_pii(db: AsyncSession) -> int:
+    """Move all stored personal data to the current key; returns rows changed.
+
+    Commits per batch and is safe to run again. Raises after converting what it
+    could when a stored value cannot be read.
+    """
+    return await service.reencrypt_pii(db)
+
+
+async def count_pii_by_key(db: AsyncSession) -> tuple[dict[str, int], int]:
+    """Count stored personal data values by key id, and how many do not open."""
+    return await service.count_pii_by_key(db)

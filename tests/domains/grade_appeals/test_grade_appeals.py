@@ -558,6 +558,90 @@ async def test_ac_form_002_9_other_admin_role_403(client, db, setup, escalated):
     assert response.json()["code"] == "AUTH_INSUFFICIENT_ROLE"
 
 
+# --- Evidence download ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "mime", "extension"),
+    [
+        ("PDF", "application/pdf", "pdf"),
+        ("JPEG", "image/jpeg", "jpg"),
+        ("PNG", "image/png", "png"),
+    ],
+)
+async def test_faculty_of_record_downloads_the_evidence(
+    client, db, setup, kind, mime, extension
+):
+    content = evidence(kind)
+    appeal = await appeals.file_appeal(
+        db,
+        student_id=setup["alice_id"],
+        section_id=setup["own_id"],
+        reason="Synthetic reason",
+        content=content,
+    )
+    url = f"{FACULTY}/{appeal.appeal_id}/evidence"
+    as_faculty(setup)
+    response = await client.get(url)
+    assert response.status_code == 200, response.text
+    assert response.content == content
+    assert response.headers["content-type"] == mime
+    assert response.headers["content-disposition"] == (
+        f'attachment; filename="grade-appeal-evidence.{extension}"'
+    )
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["cache-control"] == "private, no-store"
+
+    as_faculty(setup, "other_faculty_id")
+    other = await client.get(url)
+    assert other.status_code == 404
+    assert other.json()["code"] == "RESOURCE_NOT_FOUND"
+    missing = await client.get(f"{FACULTY}/{uuid.uuid4()}/evidence")
+    assert missing.status_code == 404
+
+
+async def test_a_student_cannot_download_through_the_staff_routes(client, db, setup):
+    appeal = await file_appeal(db, setup)
+    as_student(setup)
+    for base in (FACULTY, ADMIN):
+        response = await client.get(f"{base}/{appeal.appeal_id}/evidence")
+        assert response.status_code in {401, 403}, response.text
+        assert response.headers["content-type"].startswith("application/")
+        assert b"PNG" not in response.content
+
+
+async def test_admin_downloads_only_escalated_evidence_in_scope(
+    client, db, setup, escalated
+):
+    async def status(position, key, **scope):
+        as_admin(setup, position, **scope)
+        response = await client.get(f"{ADMIN}/{escalated[key]}/evidence")
+        if response.status_code == 200:
+            assert response.content == evidence()
+            assert response.headers["content-disposition"].endswith(
+                'filename="grade-appeal-evidence.png"'
+            )
+            assert response.headers["cache-control"] == "private, no-store"
+            assert response.headers["x-content-type-options"] == "nosniff"
+        return response.status_code
+
+    assert await status("chairperson", "cs") == 200
+    assert await status("chairperson", "ce") == 404
+    assert await status("chairperson", "cs", department=None) == 404
+    assert await status("dean", "cs") == 200
+    assert await status("dean", "ce") == 404
+    assert await status("dean", "cs", college=None) == 404
+    assert await status("registrar", "ce") == 200
+    assert await status("finance", "cs") == 403
+
+
+async def test_admin_cannot_download_before_escalation(client, db, setup):
+    appeal = await file_appeal(db, setup)
+    as_admin(setup, "registrar")
+    response = await client.get(f"{ADMIN}/{appeal.appeal_id}/evidence")
+    assert response.status_code == 404
+
+
 # --- Audit and permissions ----------------------------------------------------
 
 

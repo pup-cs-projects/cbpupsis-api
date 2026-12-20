@@ -44,6 +44,18 @@ async def get_appeal(
     return await db.scalar(stmt)
 
 
+async def get_evidence_content(db: AsyncSession, appeal_id: uuid.UUID) -> bytes | None:
+    """Return the stored evidence bytes, which every other read leaves unloaded.
+
+    SQL::
+
+        SELECT evidence_content FROM grade_appeals WHERE id = :appeal_id;
+    """
+    return await db.scalar(
+        select(GradeAppeal.evidence_content).where(GradeAppeal.id == appeal_id)
+    )
+
+
 async def get_open_appeal_for_grade(
     db: AsyncSession, grade_id: uuid.UUID, open_statuses: Collection[str]
 ) -> GradeAppeal | None:

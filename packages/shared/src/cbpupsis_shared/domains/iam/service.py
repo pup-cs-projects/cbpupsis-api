@@ -60,7 +60,9 @@ def stage_audit_event(
     )
 
 
-async def get_effective_permissions(db: AsyncSession, user_id: uuid.UUID) -> set[str]:
+async def get_effective_permissions(
+    db: AsyncSession, user_id: uuid.UUID, *, is_superadmin: bool | None = None
+) -> set[str]:
     """Return the set of action names a user is effectively granted.
 
     Resolution combines two sources and unions their permissions:
@@ -74,6 +76,9 @@ async def get_effective_permissions(db: AsyncSession, user_id: uuid.UUID) -> set
     ``{"ReadItem", "CreateItem"}``), which is cheap to cache and simple for
     callers to test membership against.
 
+    ``is_superadmin`` is the account's live Superadmin membership when the caller
+    has already read it in this request; ``None`` reads it here.
+
     Notes
     -----
     Resolution runs as two queries, one per grant path, unioned here. For hot paths,
@@ -81,7 +86,9 @@ async def get_effective_permissions(db: AsyncSession, user_id: uuid.UUID) -> set
     membership or policy change. The database—not the auth token—must remain the
     source of truth so permission changes take effect immediately.
     """
-    if await is_user_in_group(db, user_id, SUPERADMIN_GROUP):
+    if is_superadmin is None:
+        is_superadmin = await is_user_in_group(db, user_id, SUPERADMIN_GROUP)
+    if is_superadmin:
         if await is_user_in_any_group(db, user_id, ADMIN_GROUPS):
             return set()
         return await repository.all_permission_actions(db)
@@ -123,6 +130,12 @@ def group_members_query(group_names: Collection[str]) -> Select:
     """An unexecuted query of the ids of every member of any of ``group_names``,
     for another domain's repository to filter by (the user list's role filter)."""
     return repository.group_members_query(group_names)
+
+
+def role_ids_query(codes: Collection[str]) -> Select:
+    """An unexecuted query of the ids of the roles with any of ``codes``, for
+    another domain's repository to filter by (an announcement's audience)."""
+    return repository.role_ids_query(codes)
 
 
 async def list_group_names_for_users(

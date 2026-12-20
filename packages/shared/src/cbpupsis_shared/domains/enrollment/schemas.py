@@ -28,9 +28,10 @@ class EnrollmentSummaryRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     enrolled_units: Decimal
-    effective_ceiling: Decimal
+    #: ``None``, with the ceilings, when the curriculum has no load on record.
+    prescribed_load: Decimal | None
+    effective_ceiling: Decimal | None
     unit_ceiling: Decimal | None = None
-    prescribed_load: Decimal
     approved_overload_units: Decimal = Decimal("0")
     standing_reduction: Decimal = Decimal("0")
     enrolled_course_count: int = 0

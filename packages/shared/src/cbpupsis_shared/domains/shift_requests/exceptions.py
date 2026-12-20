@@ -57,6 +57,19 @@ class RequestAlreadyDecidedError(ConflictError):
         super().__init__(detail)
 
 
+class ShiftTargetCurriculumMissingError(ConflictError):
+    """Raised when APPLY finds no active curriculum in the target program."""
+
+    code = "SHIFT_TARGET_CURRICULUM_MISSING"
+
+    def __init__(self, program_code: str) -> None:
+        super().__init__(
+            f"{program_code} has no active curriculum yet. Publish one for the "
+            "program, then apply this shift request.",
+            response_fields={"details": {"targetProgramCode": program_code}},
+        )
+
+
 class DecisionRemarksRequiredError(ValidationError):
     """Raised when a rejection is submitted without non-blank remarks."""
 

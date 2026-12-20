@@ -94,9 +94,9 @@ async def terms_after(db: AsyncSession, start_date):
 
 
 async def list_events_for_term(
-    db: AsyncSession, term_id: uuid.UUID, limit: int = 10
+    db: AsyncSession, term_id: uuid.UUID, *, today: date, limit: int = 10
 ) -> list[AcademicEvent]:
-    """Return upcoming academic events for a term.
+    """Return a term's academic events that have not finished by ``today``.
 
     SQL::
 
@@ -106,12 +106,16 @@ async def list_events_for_term(
                academic_events.event_type
         FROM academic_events
         WHERE academic_events.academic_term_id = :term_id
+          AND coalesce(academic_events.end_date, academic_events.start_date) >= :today
         ORDER BY academic_events.start_date ASC
         LIMIT :limit
     """
     stmt = (
         select(AcademicEvent)
-        .where(AcademicEvent.academic_term_id == term_id)
+        .where(
+            AcademicEvent.academic_term_id == term_id,
+            func.coalesce(AcademicEvent.end_date, AcademicEvent.start_date) >= today,
+        )
         .order_by(AcademicEvent.start_date.asc())
         .limit(limit)
     )

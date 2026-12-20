@@ -6,7 +6,7 @@ opens; this job finds every active period open now and stages one notice per
 student with a class still to evaluate. Each student hears once per period
 (the outbox dedupe key), so a rerun is harmless.
 
-Run on a schedule (EventBridge Scheduler firing one task per day)::
+Run on a schedule (deployed, the worker Lambda's ``daily`` job)::
 
     uv run python -m scripts.notify_evaluation_periods
     uv run python -m scripts.notify_evaluation_periods --as-of 2027-05-02T09:00:00+08:00
@@ -16,32 +16,20 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import logging
 from datetime import datetime
 
-from cbpupsis_core.config import settings
 from cbpupsis_core.logging import configure_logging
-from cbpupsis_database.runtime import validate_runtime_engine
-from cbpupsis_database.session import AsyncSessionLocal, engine
-from cbpupsis_shared.domains.evaluations.client import notify_open_periods
-from cbpupsis_shared.outbox import notify_wakeup
+from cbpupsis_shared import jobs
 
 configure_logging()
-logger = logging.getLogger(__name__)
 
 
-async def run_evaluation_notices(*, as_of: datetime | None = None) -> int:
+async def run_evaluation_notices(*, as_of: datetime | None = None) -> jobs.JobCounts:
     """Validate runtime grants and stage every owed evaluation notice."""
-    await validate_runtime_engine(engine, settings.audit_runtime_role)
-    try:
-        async with AsyncSessionLocal() as db:
-            staged = await notify_open_periods(db, as_of=as_of)
-            if staged > 0:
-                await notify_wakeup(db)
-        logger.info("evaluations.period_notices_completed", extra={"staged": staged})
-        return staged
-    finally:
-        await engine.dispose()
+    return await jobs.run_standalone(
+        "notify_evaluation_periods",
+        lambda db: jobs.notify_evaluation_periods(db, as_of=as_of),
+    )
 
 
 def main() -> None:

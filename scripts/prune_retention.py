@@ -41,6 +41,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from cbpupsis_core.config import settings
 from cbpupsis_core.logging import configure_logging
 from cbpupsis_database.session import AsyncSessionLocal
+from cbpupsis_shared.domains.evaluations.constants import EVALUATION_PERIOD_OPEN_EVENT
+from cbpupsis_shared.domains.grading.constants import INC_DEADLINE_REMINDER_EVENT
 from cbpupsis_shared.domains.notifications import repository as notifications_repository
 from cbpupsis_shared.outbox.store import prune_dispatched, prune_failed, prune_receipts
 
@@ -50,6 +52,12 @@ logger = logging.getLogger(__name__)
 #: A ceiling on batches per table per run, so one enormous backlog cannot make a
 #: scheduled task run for hours. Whatever is left is collected next time.
 MAX_BATCHES = 200
+
+#: Notices the daily jobs send once per period or deadline. The outbox row is
+#: what stops the next daily run from sending one again, so it has to outlive
+#: the period (one term) and the widest INC reminder window (60 days).
+ONCE_ONLY_EVENTS = (EVALUATION_PERIOD_OPEN_EVENT, INC_DEADLINE_REMINDER_EVENT)
+ONCE_ONLY_RETENTION_DAYS = 200
 
 
 async def _prune_in_batches(
@@ -91,6 +99,8 @@ async def prune(db: AsyncSession, *, now: datetime | None = None) -> dict[str, i
                 older_than=at
                 - timedelta(days=settings.outbox_dispatched_retention_days),
                 batch_size=batch,
+                keep_events=ONCE_ONLY_EVENTS,
+                keep_older_than=at - timedelta(days=ONCE_ONLY_RETENTION_DAYS),
             ),
         ),
         "outbox_failed": await _prune_in_batches(

@@ -20,10 +20,11 @@ every public function below documents the statement it runs.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -300,7 +301,12 @@ async def pending_stats(db: AsyncSession) -> dict[str, Any]:
 
 
 async def prune_dispatched(
-    db: AsyncSession, *, older_than: datetime, batch_size: int | None = None
+    db: AsyncSession,
+    *,
+    older_than: datetime,
+    batch_size: int | None = None,
+    keep_events: Collection[str] = (),
+    keep_older_than: datetime | None = None,
 ) -> int:
     """Delete delivered messages older than ``older_than``. Returns the count.
 
@@ -313,6 +319,12 @@ async def prune_dispatched(
     failed one is the only evidence of what went wrong, so neither is eligible
     however old it is.
 
+    ``keep_events`` names events a daily job stages with :func:`publish_once`.
+    Their row is the only record that the student was already told, so deleting
+    it while the job can still find the same reason sends the notice again.
+    They are deleted only once older than ``keep_older_than``, or never when it
+    is not given.
+
     SQL::
 
         DELETE FROM outbox_messages
@@ -320,14 +332,23 @@ async def prune_dispatched(
             SELECT outbox_messages.id
             FROM outbox_messages
             WHERE outbox_messages.status = :status_1
-              AND outbox_messages.dispatched_at < :dispatched_at_1
+              AND outbox_messages.dispatched_at < :older_than
+              [AND (outbox_messages.event_name NOT IN (:keep_events)
+                    OR outbox_messages.dispatched_at < :keep_older_than)]
             LIMIT :param_1)
     """
+    kept = []
+    if keep_events:
+        expired = OutboxMessage.event_name.not_in(tuple(keep_events))
+        if keep_older_than is not None:
+            expired = or_(expired, OutboxMessage.dispatched_at < keep_older_than)
+        kept.append(expired)
     doomed = (
         select(OutboxMessage.id)
         .where(
             OutboxMessage.status == OutboxStatus.DISPATCHED,
             OutboxMessage.dispatched_at < older_than,
+            *kept,
         )
         .limit(batch_size or settings.retention_batch_size)
     )

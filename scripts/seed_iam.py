@@ -65,6 +65,7 @@ PERMISSIONS: list[tuple[str, str]] = [
     ("ReadGrade", "Read your own finalized grades"),
     ("ReadTranscript", "Read and export your own transcript"),
     ("ReadSchedule", "Read and export your own student course schedule"),
+    ("ReadDashboard", "Read your own student dashboard"),
     # Domain capabilities split across the admin groups (BR-AUTH-005).
     ("ManageBilling", "Manage student billing, fees, and payments"),
     ("ModerateGrade", "Submit or correct student grades"),
@@ -134,6 +135,9 @@ PERMISSIONS: list[tuple[str, str]] = [
     ),
     ("ReadProfile", "Read your own profile"),
     ("UpdateProfile", "Update editable fields on your own profile"),
+    ("CreateEmergencyContact", "Add an emergency contact to your own profile"),
+    ("UpdateEmergencyContact", "Update your own emergency contacts"),
+    ("DeleteEmergencyContact", "Delete your own emergency contacts"),
     ("ReadAcademicStanding", "Read your own stored academic standing"),
     ("CreateStandingAppeal", "File an appeal against your academic standing"),
     ("ReadStandingAppeal", "Read academic standing appeals within your scope"),
@@ -190,6 +194,7 @@ POLICIES: dict[str, list[str]] = {
     "GradeReader": ["ReadGrade"],
     "TranscriptReader": ["ReadTranscript"],
     "ScheduleReader": ["ReadSchedule"],
+    "DashboardReader": ["ReadDashboard"],
     "BillingAdmin": ["ManageBilling"],
     "GradeModerator": ["ModerateGrade"],
     "CourseSectionModerator": ["ModerateCourseSection"],
@@ -220,6 +225,11 @@ POLICIES: dict[str, list[str]] = {
     "FeeStructureAdmin": ["ManageFeeStructure"],
     "FinancialReportReader": ["ReadFinancialReport"],
     "ProfileAuthor": ["ReadProfile", "UpdateProfile"],
+    "EmergencyContactAuthor": [
+        "CreateEmergencyContact",
+        "UpdateEmergencyContact",
+        "DeleteEmergencyContact",
+    ],
     "FacultyEvaluationAuthor": ["CreateFacultyEvaluation"],
     "FacultyEvaluationReader": ["ReadAllFacultyEvaluation"],
     "AcademicStandingReader": ["ReadAcademicStanding"],
@@ -304,6 +314,9 @@ GROUPS: dict[str, list[str]] = {
     ],
     # Superadmin-created student accounts join this group.
     STUDENT_GROUP: [
+        "ProfileAuthor",
+        "EmergencyContactAuthor",
+        "DashboardReader",
         "GradeReader",
         "TranscriptReader",
         "ScheduleReader",

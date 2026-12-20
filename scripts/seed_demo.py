@@ -38,6 +38,10 @@ Superadmin
 Idempotent, and a re-run is also the reset: it restores the password, the TOTP
 seed, and clears any lockout, so a teammate who changed the password or locked
 the account out does not break it for everyone else.
+
+It also gives each shift target program that has no curriculum a small one named
+``Demo curriculum`` (not an official PUP curriculum), so the Registrar can apply
+a demo shift. A program with any other active curriculum is never touched.
 """
 
 from __future__ import annotations
@@ -54,8 +58,14 @@ from decimal import Decimal
 from sqlalchemy import func, select
 
 from cbpupsis_core.config import settings
+from cbpupsis_database.models.academics import AcademicTerm
 from cbpupsis_database.models.auth import MfaType
-from cbpupsis_database.models.curriculum import Program
+from cbpupsis_database.models.curriculum import (
+    Course,
+    Curriculum,
+    CurriculumCourse,
+    Program,
+)
 from cbpupsis_database.models.iam import Group
 from cbpupsis_database.models.users import User
 from cbpupsis_database.session import AsyncSessionLocal
@@ -66,6 +76,7 @@ from cbpupsis_shared.domains.auth.security import (
     hash_password,
     totp_provisioning_uri,
 )
+from cbpupsis_shared.domains.curriculum.classification import classify_course_code
 from cbpupsis_shared.domains.iam import service as iam_service
 from cbpupsis_shared.domains.iam.constants import SUPERADMIN_GROUP
 from cbpupsis_shared.domains.users import repository as users_repository
@@ -95,6 +106,29 @@ DEMO_PROGRAM = (
     "Computer Science",
     Decimal("150.0"),
 )
+
+
+#: Stored as the curriculum version, so every screen that shows the version says
+#: this is demo data.
+DEMO_CURRICULUM = "Demo curriculum"
+DEMO_CURRICULUM_PROGRAMS = ("BSA", "BSBA-MM", "BSCE", "BSPSY", "BSED-ENG")
+
+#: First-year demo courses: (semester, code, title, lecture units). ``{program}``
+#: becomes the program code. The shared courses match ``seed_demo_data``, whose
+#: sections a shifted demo student can then enroll in.
+DEMO_CURRICULUM_COURSES: list[tuple[str, str, str, str]] = [
+    ("first", "GEED 004", "Purposive Communication", "3"),
+    ("first", "GEED 005", "Understanding the Self", "3"),
+    ("first", "MATH 101", "Mathematics in the Modern World", "3"),
+    ("first", "PATHFIT 1", "Movement Competency Training", "2"),
+    ("first", "DEMO {program} 1", "Introduction to {program} (Demo)", "3"),
+    ("first", "DEMO {program} 2", "{program} Fundamentals (Demo)", "3"),
+    ("second", "DEMO GE 1", "General Education 1 (Demo)", "3"),
+    ("second", "DEMO GE 2", "General Education 2 (Demo)", "3"),
+    ("second", "PATHFIT 2", "Exercise-Based Fitness Activities", "2"),
+    ("second", "DEMO {program} 3", "{program} Methods (Demo)", "3"),
+    ("second", "DEMO {program} 4", "{program} Practice (Demo)", "3"),
+]
 
 
 @dataclass(frozen=True)
@@ -222,6 +256,99 @@ async def _ensure_program(session) -> None:
         await session.commit()
 
 
+async def _semester_labels(session) -> dict[str, str]:
+    """How this database spells the two semesters; a load matches by exact label.
+
+    The current term's spelling wins, then the newest term's.
+    """
+    labels = {"first": "first", "second": "second"}
+    terms = await session.scalars(
+        select(AcademicTerm.semester).order_by(
+            AcademicTerm.is_current, AcademicTerm.start_date
+        )
+    )
+    for label in terms:
+        lowered = label.strip().lower()
+        if "first" in lowered or "1st" in lowered:
+            labels["first"] = label
+        elif "second" in lowered or "2nd" in lowered:
+            labels["second"] = label
+    return labels
+
+
+async def _demo_course(session, code: str, title: str, units: str) -> uuid.UUID:
+    """Return the course with ``code``, created only when the catalog lacks it."""
+    course_id = await session.scalar(
+        select(Course.id).where(func.upper(Course.course_code) == code.upper())
+    )
+    if course_id is not None:
+        return course_id
+    is_nstp, pe_sequence = classify_course_code(code)
+    course = Course(
+        course_code=code,
+        title=title,
+        lecture_units=Decimal(units),
+        is_nstp=is_nstp,
+        pe_sequence=pe_sequence,
+    )
+    session.add(course)
+    await session.flush()
+    return course.id
+
+
+async def _ensure_demo_curricula(session) -> None:
+    """Give each shift target program with no curriculum a small demo one."""
+    labels = await _semester_labels(session)
+    for code in DEMO_CURRICULUM_PROGRAMS:
+        program_id = await session.scalar(
+            select(Program.id).where(func.upper(Program.code) == code)
+        )
+        if program_id is None:
+            print(f"Skipped demo curriculum: no program {code}")
+            continue
+        versions = list(
+            await session.scalars(
+                select(Curriculum).where(Curriculum.program_id == program_id)
+            )
+        )
+        demo = next((v for v in versions if v.curriculum_year == DEMO_CURRICULUM), None)
+        if any(v.is_active and v is not demo for v in versions):
+            # A real curriculum exists: it must be the one a shift resolves to.
+            if demo is not None:
+                demo.is_active = False
+            continue
+        if demo is None:
+            # No admission year: a published curriculum that has one wins.
+            demo = Curriculum(program_id=program_id, curriculum_year=DEMO_CURRICULUM)
+            session.add(demo)
+        demo.is_active = True
+        await session.flush()
+        placed = {
+            row.course_id: row
+            for row in await session.scalars(
+                select(CurriculumCourse).where(
+                    CurriculumCourse.curriculum_id == demo.id
+                )
+            )
+        }
+        for semester, course_code, title, units in DEMO_CURRICULUM_COURSES:
+            course_id = await _demo_course(
+                session,
+                course_code.format(program=code),
+                title.format(program=code),
+                units,
+            )
+            row = placed.get(course_id)
+            if row is None:
+                row = CurriculumCourse(
+                    curriculum_id=demo.id, course_id=course_id, year_level=1
+                )
+                session.add(row)
+            row.semester = labels[semester]
+        print(f"Demo curriculum ready: {code}")
+    await session.commit()
+
+
 async def _create(session, demo: DemoAccount, password_hash: str) -> uuid.UUID:
     """Stage a new account with its profiles and role group; commit."""
     if demo.account is None:
@@ -311,6 +438,7 @@ async def seed_demo(password: str, totp_secret: str) -> int:
             print("No IAM groups; run seed_iam first.", file=sys.stderr)
             return 1
         await _ensure_program(session)
+        await _ensure_demo_curricula(session)
 
         for demo in ACCOUNTS:
             user_id = await session.scalar(
