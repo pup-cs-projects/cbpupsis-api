@@ -491,7 +491,11 @@ arrive through the outbox.
 | Status | Code | Message | When | Raised in |
 |---|---|---|---|---|
 | 400 | `INVALID_INPUT` | One or more query parameters contain invalid values. | A limit parameter is out of range (< 1 or > 50) or a year parameter is malformed. | `dashboard/exceptions.py` |
-| 404 | `RESOURCE_NOT_FOUND` | The requested resource does not exist or is no longer available. | The requested dashboard is not the caller's own. Answers 404 rather than 403 to prevent probing student identifiers. | `dashboard/exceptions.py` |
+| 403 | | Missing required permission(s): ['ReadDashboard'] | A student session without `ReadDashboard`, which `seed_iam` grants to the student group. | `iam/exceptions.py` |
+
+A panel that cannot be read is not an HTTP error: the answer is 200 with the panel's
+value null (or an empty list) and a message for it in `panel_errors`. Only expected
+failures (`AppError`) are reported that way; anything else is a 500.
 
 ### curriculum and sections (admin catalog management)
 

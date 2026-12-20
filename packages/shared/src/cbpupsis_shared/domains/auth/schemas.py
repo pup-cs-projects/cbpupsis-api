@@ -45,6 +45,23 @@ class TokenPair(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    password_change_required: bool = Field(
+        serialization_alias="passwordChangeRequired",
+        description="The account holds a temporary password; only "
+        "POST /auth/change-password and the session routes are open to it.",
+    )
+    idle_timeout_seconds: int = Field(
+        serialization_alias="idleTimeoutSeconds",
+        description="Seconds without a request after which the session ends.",
+    )
+
+
+class ChangedPasswordTokenPair(TokenPair):
+    """The replacement pair a password change returns."""
+
+    #: ``None`` only for a session opened by the email sign-in, which has no role.
+    role: str | None
+    expires_in: int = Field(serialization_alias="expiresIn")
 
 
 class TotpEnrollment(BaseModel):

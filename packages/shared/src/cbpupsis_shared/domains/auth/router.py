@@ -17,6 +17,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from cbpupsis_core.config import settings
 from cbpupsis_core.middleware import client_ip, client_ip_or_none, rate_limit
 from cbpupsis_database.session import get_db
 from cbpupsis_shared.domains.auth import service as auth_service
@@ -26,6 +27,7 @@ from cbpupsis_shared.domains.auth.dependencies import (
     get_password_changing_user,
 )
 from cbpupsis_shared.domains.auth.schemas import (
+    ChangedPasswordTokenPair,
     ChangePasswordRequest,
     CurrentUserRead,
     ForgotPasswordRequest,
@@ -198,12 +200,28 @@ async def reset_password(
     return ResetPasswordResponse(sessions_revoked=sessions_revoked)
 
 
-@router.post("/change-password", response_model=TokenPair)
+@router.post("/keep-alive", status_code=status.HTTP_204_NO_CONTENT)
+async def keep_alive(
+    user: CurrentUser = Depends(get_password_changing_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Restart the caller's idle clock, for any role.
+
+    Every authenticated request keeps the session alive; this one does nothing
+    else. A session already idle past the timeout cannot be revived: 401
+    ``AUTH_SESSION_EXPIRED``.
+    """
+    await auth_service.check_session(
+        db, dict(user.claims), allow_password_change=True, always_touch=True
+    )
+
+
+@router.post("/change-password", response_model=ChangedPasswordTokenPair)
 async def change_password(
     data: ChangePasswordRequest,
     user: CurrentUser = Depends(get_password_changing_user),
     db: AsyncSession = Depends(get_db),
-) -> TokenPair:
+) -> ChangedPasswordTokenPair:
     """Change your own password, returning a replacement token pair.
 
     The one route open to an account holding a temporary password: changing
@@ -218,11 +236,16 @@ async def change_password(
     All existing refresh tokens — including the caller's — are revoked, and the
     returned pair replaces them.
     """
-    return await auth_service.change_password(
+    pair = await auth_service.change_password(
         db,
         user_id=user.id,
         current_password=data.current_password,
         new_password=data.new_password,
         session_id=user.session_id,
         session_claims=dict(user.claims),
+    )
+    return ChangedPasswordTokenPair(
+        **pair.model_dump(),
+        role=user.role,
+        expires_in=settings.access_token_ttl_minutes * 60,
     )

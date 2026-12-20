@@ -19,9 +19,9 @@ should not run for an unproven address.
 **A temporary password closes every route but one.** An account still holding
 a system-issued password answers 403 ``PASSWORD_CHANGE_REQUIRED`` from
 :func:`get_current_user` and every role guard built on the same session check.
-Only :func:`get_password_changing_user`, declared by ``POST /auth/change-password``,
-lets it through. The logout routes take a refresh token, not a session, so they
-stay open without it.
+Only :func:`get_password_changing_user`, declared by ``POST /auth/change-password``
+and ``POST /auth/keep-alive``, lets it through. The logout routes take a refresh
+token, not a session, so they stay open without it.
 """
 
 from __future__ import annotations
@@ -84,6 +84,10 @@ class CurrentUser:
     #: The verified access-token claims, for flows that must reissue the same
     #: kind of session (a password change). Never used for authorization.
     claims: Mapping[str, object] = field(default_factory=dict, compare=False)
+    #: The account's own name and picture, already read to authenticate. Kept out
+    #: of ``repr`` so a logged principal never prints a name.
+    display_name: str | None = field(default=None, compare=False, repr=False)
+    avatar_url: str | None = field(default=None, compare=False, repr=False)
 
 
 async def get_current_user(
@@ -109,8 +113,9 @@ async def get_password_changing_user(
 ) -> CurrentUser:
     """:func:`get_current_user`, still open while a temporary password is pending.
 
-    Declared only by the password change, the one route such an account may
-    call. Anything else that declared it would reopen the whole API to an
+    Declared only by the password change, the one route with any effect such an
+    account may call, and by keep-alive, which returns nothing and only restarts
+    its idle clock. Anything else that declared it would reopen the API to an
     account that has not yet chosen its own password.
     """
     return await _authenticate(request, credentials, db, allow_password_change=True)
@@ -180,7 +185,7 @@ async def _authenticate(
         raise SuperadminRoleRequiredError
     else:
         sid = await auth_service.check_session(
-            db, claims, allow_password_change=allow_password_change
+            db, claims, allow_password_change=allow_password_change, user=user
         )
 
     # Published for the rate limiter, which keys authenticated callers by
@@ -194,6 +199,8 @@ async def _authenticate(
         role=str(role) if role is not None else None,
         session_id=sid,
         claims=claims,
+        display_name=user.display_name or user.full_name,
+        avatar_url=user.avatar_url,
     )
 
 

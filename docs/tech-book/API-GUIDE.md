@@ -43,6 +43,9 @@ Management permissions alone never substitute for completed Superadmin MFA.
    Use `/auth/superadmin/refresh` and `/auth/superadmin/logout` with `refresh_token`.
    At 15 continuous idle minutes the server deletes the session and revokes its
    refresh capability (`401 AUTH_SESSION_EXPIRED`). Activity cannot revive it.
+   The activity time is stored at most once per 15 seconds and dated to cover them, so
+   a session ends 15:00 to 15:15 after its last request, never earlier. Refresh and
+   `POST /auth/keep-alive` always store the exact time.
 
 Conflicting Admin/Superadmin membership returns `409 AUTH_ROLE_CONFLICT`; role
 changes revoke sessions.
@@ -67,8 +70,8 @@ in the outbox job is encrypted like a reset link.
 **The temporary password is forced and expiring.** The user signs in with it
 through their role's normal sign-in (student, faculty, Admin, or
 `/auth/login`), MFA included. Until they change it, every authenticated route
-answers `403 PASSWORD_CHANGE_REQUIRED`, except `POST /auth/change-password` and
-the logout routes. Changing it clears the state; the new password may not be
+answers `403 PASSWORD_CHANGE_REQUIRED`, except `POST /auth/change-password`,
+`POST /auth/keep-alive`, and the refresh and logout routes. Changing it clears the state; the new password may not be
 the temporary one. After `TEMPORARY_PASSWORD_TTL_DAYS` (default 7) a sign-in
 with it answers `401 AUTH_TEMPORARY_PASSWORD_EXPIRED`, only once the password
 itself checked out, and a Superadmin must reissue.
@@ -512,7 +515,8 @@ column. The authorization half is untouched either way.
 | `POST /auth/resend-verification` | Always 204; invalidates any earlier token. Rate limited. |
 | `POST /auth/forgot-password` | Always 202 with the same body, registered or not. Queues a reset email and records the request. |
 | `POST /auth/reset-password` | Atomically changes the password, spends the token, ends access/refresh sessions, clears lockout, and records completion. Returns `sessionsRevoked`. |
-| `POST /auth/change-password` | Needs the current password; returns a fresh pair. The one route open while a temporary password is pending; clears it. |
+| `POST /auth/change-password` | Needs the current password; returns a fresh pair with `role`, `expiresIn`, and `idleTimeoutSeconds`. Open while a temporary password is pending; clears it. |
+| `POST /auth/keep-alive` | Any role. Restarts the idle clock: `204`, or `401 AUTH_SESSION_EXPIRED` once the session has idled out. |
 | `POST /auth/admin/login` | Verifies admin credentials and returns an MFA challenge, never a session. |
 | `POST /auth/admin/mfa/verify` | Completes an admin challenge with TOTP or WebAuthn and sets the secure admin cookie. |
 | `POST /auth/admin/mfa/totp/enroll` | Starts Google Authenticator-compatible TOTP enrollment and returns an `otpauth://` URI. |
@@ -586,9 +590,13 @@ returns 422 `AUTH_PASSWORD_TOO_WEAK`; an expired temporary password returns
 `AUTH_SESSION_EXPIRED`.
 
 A sign-in with a temporary password still succeeds and returns the role's
-normal session. The first protected call with that access token answers 403
-`PASSWORD_CHANGE_REQUIRED`; the client then sends the same access token to
-`POST /change-password`, which is the one route that accepts it.
+normal session, with `passwordChangeRequired: true`. The client then sends that
+access token to `POST /change-password`; any other protected call with it answers
+403 `PASSWORD_CHANGE_REQUIRED`.
+
+Every final sign-in and refresh answer, for every role, carries
+`passwordChangeRequired` and `idleTimeoutSeconds` (900 by default, from
+`SESSION_IDLE_TIMEOUT_MINUTES`). Read the timeout from there; do not hard code it.
 
 **Links open the portal of the account's role.** The reset link, the
 verification link, and the temporary-password email point at
