@@ -18,7 +18,7 @@ Two properties are load-bearing and neither is obvious from reading the job:
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,10 +31,11 @@ from cbpupsis_shared.outbox import (
     OutboxMessage,
     OutboxStatus,
     add_receipt,
+    publish_once,
     publish_transactional,
 )
 from cbpupsis_shared.outbox.store import prune_dispatched, prune_failed, prune_receipts
-from scripts.prune_retention import prune
+from scripts.prune_retention import ONCE_ONLY_EVENTS, ONCE_ONLY_RETENTION_DAYS, prune
 
 OLD = datetime(2020, 1, 1, tzinfo=UTC)
 CUTOFF = datetime(2021, 1, 1, tzinfo=UTC)
@@ -91,6 +92,24 @@ class TestPruningOutboxMessages:
         await db.commit()
 
         assert deleted == 1
+
+    async def test_keeps_a_once_only_notice_the_daily_job_would_resend(
+        self, db: AsyncSession
+    ) -> None:
+        """The row is what stops tomorrow's run from telling the student again."""
+        now = datetime(2027, 1, 20, tzinfo=UTC)
+        event = Event(name=ONCE_ONLY_EVENTS[0])
+        assert await publish_once(db, event, key="period:student")
+        [message] = list(await db.scalars(select(OutboxMessage)))
+        message.status = OutboxStatus.DISPATCHED
+        message.dispatched_at = now - timedelta(days=60)
+        await db.commit()
+
+        assert (await prune(db, now=now))["outbox_dispatched"] == 0
+        assert not await publish_once(db, event, key="period:student")
+
+        later = now + timedelta(days=ONCE_ONLY_RETENTION_DAYS)
+        assert (await prune(db, now=later))["outbox_dispatched"] == 1
 
     async def test_respects_the_batch_size(self, db: AsyncSession) -> None:
         """Bounded because an unbounded DELETE takes a long-lived lock on

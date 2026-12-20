@@ -105,6 +105,10 @@ testpaths = ["tests"]
 env = [
     "DATABASE_URL=postgresql://test:test@localhost/test",
     "JWT_SECRET=test-secret-key-that-is-long-enough-32chars",
+    # A fixed test key, never used outside the suite.
+    "PII_ENCRYPTION_KEY=d58f14ab3bb5d3172e7a4d29aa0f9c6e07d6c1b8f2439e5c60ab817f3ce2945d",
+    "PII_ENCRYPTION_KEY_ID=k2",
+    "PII_ENCRYPTION_PREVIOUS_KEYS=",
     "ENVIRONMENT=development",
     "DEVELOPMENT_MFA_SKIP=false",
     "DEBUG=false",

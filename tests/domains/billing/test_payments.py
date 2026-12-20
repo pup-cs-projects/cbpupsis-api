@@ -461,7 +461,7 @@ async def test_ac_fin_002_2_http_replay_is_byte_identical_after_jsonb_reordering
         require_student_session,
     )
     from cbpupsis_database.session import get_db
-    from cbpupsis_shared.domains.auth.dependencies import get_current_user
+    from cbpupsis_shared.domains.auth.dependencies import CurrentUser, get_current_user
     from cbpupsis_shared.domains.billing import client as billing_client
     from cbpupsis_shared.domains.iam import service as iam_service
 
@@ -506,8 +506,9 @@ async def test_ac_fin_002_2_http_replay_is_byte_identical_after_jsonb_reordering
     overrides = student_app.dependency_overrides
     previous = dict(overrides)
     overrides[get_db] = override_db
-    overrides[get_current_user] = lambda: user
-    overrides[require_student_session] = lambda: user
+    principal = CurrentUser(id=user.id, email=user.email, role="student")
+    overrides[get_current_user] = lambda: principal
+    overrides[require_student_session] = lambda: principal
 
     try:
         transport = httpx.ASGITransport(app=student_app)
@@ -604,7 +605,7 @@ async def _student_http(db, user, monkeypatch, gateway):
         require_student_session,
     )
     from cbpupsis_database.session import get_db
-    from cbpupsis_shared.domains.auth.dependencies import get_current_user
+    from cbpupsis_shared.domains.auth.dependencies import CurrentUser, get_current_user
     from cbpupsis_shared.domains.billing import client as billing_client
     from cbpupsis_shared.domains.iam import service as iam_service
 
@@ -624,8 +625,9 @@ async def _student_http(db, user, monkeypatch, gateway):
     overrides = student_app.dependency_overrides
     previous = dict(overrides)
     overrides[get_db] = override_db
-    overrides[get_current_user] = lambda: user
-    overrides[require_student_session] = lambda: user
+    principal = CurrentUser(id=user.id, email=user.email, role="student")
+    overrides[get_current_user] = lambda: principal
+    overrides[require_student_session] = lambda: principal
     try:
         transport = httpx.ASGITransport(app=student_app)
         async with httpx.AsyncClient(

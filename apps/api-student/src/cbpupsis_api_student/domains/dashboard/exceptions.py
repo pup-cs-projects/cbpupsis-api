@@ -17,19 +17,19 @@ class InvalidInputError(AppError):
         super().__init__(detail)
 
 
-class ResourceNotFoundError(AppError):
-    """The requested dashboard is not the caller's own (HTTP 404).
+class StudentRecordMissingError(AppError):
+    """The signed-in student has no student profile to read.
 
-    Answering 404 rather than 403 prevents student ID probing per BR-AUTH-005.
+    Raised and caught inside the dashboard: every panel that needs the profile
+    shows its own error instead of a made-up value.
     """
 
-    status_code = 404
-    code = "RESOURCE_NOT_FOUND"
+    def __init__(self) -> None:
+        super().__init__("The student profile is missing.")
 
-    DEFAULT_MESSAGE = "The requested resource does not exist or is no longer available."
 
-    def __init__(
-        self,
-        detail: str = DEFAULT_MESSAGE,
-    ) -> None:
-        super().__init__(detail)
+class PanelSourceUnavailableError(AppError):
+    """Another panel this one is computed from could not be read."""
+
+    def __init__(self) -> None:
+        super().__init__("A panel this one depends on could not be read.")

@@ -3,48 +3,40 @@
 Run at term close (or on demand for a specific term)::
 
     uv run python -m scripts.recompute_standing --term-id <uuid>
+
+Without ``--term-id`` this uses the current term. The daily worker job
+(``cbpupsis_shared.jobs``) uses the newest closed term instead, because a term
+still in progress has only some of its marks.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import logging
 import uuid
 
-from cbpupsis_core.config import settings
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from cbpupsis_core.logging import configure_logging
-from cbpupsis_database.runtime import validate_runtime_engine
-from cbpupsis_database.session import AsyncSessionLocal, engine
-from cbpupsis_shared.domains.academic_standing.client import (
-    RecomputeStandingResult,
-    recompute_standing,
-)
+from cbpupsis_shared import jobs
 from cbpupsis_shared.domains.academics import client as academics
 
 configure_logging()
-logger = logging.getLogger(__name__)
 
 
-async def run_recompute_standing(
-    *, term_id: uuid.UUID | None = None
-) -> RecomputeStandingResult | None:
+async def run_recompute_standing(*, term_id: uuid.UUID | None = None) -> jobs.JobCounts:
     """Validate runtime grants and recompute standing for ``term_id`` or current."""
-    await validate_runtime_engine(engine, settings.audit_runtime_role)
-    try:
-        async with AsyncSessionLocal() as db:
-            resolved_term_id = term_id
-            if resolved_term_id is None:
-                current = await academics.get_current_term(db)
-                if current is None:
-                    logger.warning("academic_standing.no_current_term")
-                    return None
-                resolved_term_id = current.id
-            result = await recompute_standing(db, resolved_term_id)
-        logger.info("academic_standing.recompute_completed", extra=result.model_dump())
-        return result
-    finally:
-        await engine.dispose()
+
+    async def job(db: AsyncSession) -> jobs.JobCounts:
+        resolved = term_id
+        if resolved is None:
+            current = await academics.get_current_term(db)
+            if current is None:
+                return {"processed": 0, "tier_changes": 0}
+            resolved = current.id
+        return await jobs.recompute_standing(db, term_id=resolved)
+
+    return await jobs.run_standalone("recompute_standing", job)
 
 
 def main() -> None:

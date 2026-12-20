@@ -60,7 +60,8 @@ message check, and CI rejects the PR later.
 ```bash
 mkdir -p env/student env/faculty env/admin
 for app in student faculty admin; do cp env.example env/$app/env.dev; done
-uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
+uv run python -c "import secrets; print(secrets.token_urlsafe(48))"   # JWT_SECRET
+uv run python -c "import secrets; print(secrets.token_hex(32))"       # PII_ENCRYPTION_KEY
 ```
 
 Each app reads its own file: `env/student/env.dev`, `env/faculty/env.dev`, and
@@ -68,7 +69,8 @@ Each app reads its own file: `env/student/env.dev`, `env/faculty/env.dev`, and
 
 | Key | Local value |
 |---|---|
-| `JWT_SECRET` | the value printed above |
+| `JWT_SECRET` | the first value printed above |
+| `PII_ENCRYPTION_KEY` | the second value printed above; on a shared database, the team's key instead ([why](docs/tech-book/PII-ENCRYPTION.md)) |
 | `DATABASE_URL` | `postgresql://postgres:postgres@db:5432/app` |
 | `DIRECT_DATABASE_URL` | `postgresql://postgres:postgres@db:5432/app` |
 

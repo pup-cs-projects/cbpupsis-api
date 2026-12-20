@@ -3,7 +3,7 @@
 Every appeal still Pending Faculty 14 calendar days (Asia/Manila) after filing
 moves to Pending Chair, and its student and faculty member are notified. Safe
 to rerun: an escalated appeal is no longer Pending Faculty. Run on a schedule
-(EventBridge Scheduler firing one task per day)::
+(deployed, the worker Lambda's ``daily`` job)::
 
     uv run python -m scripts.escalate_grade_appeals
     uv run python -m scripts.escalate_grade_appeals --as-of 2027-01-31T00:00:00+08:00
@@ -13,40 +13,20 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import logging
 from datetime import datetime
 
-from cbpupsis_core.config import settings
 from cbpupsis_core.logging import configure_logging
-from cbpupsis_database.runtime import validate_runtime_engine
-from cbpupsis_database.session import AsyncSessionLocal, engine
-from cbpupsis_shared.domains.grade_appeals.client import (
-    GradeAppealEscalationResult,
-    escalate_overdue_appeals,
-)
-from cbpupsis_shared.outbox import notify_wakeup
+from cbpupsis_shared import jobs
 
 configure_logging()
-logger = logging.getLogger(__name__)
 
 
-async def run_escalation(
-    *, as_of: datetime | None = None
-) -> GradeAppealEscalationResult:
+async def run_escalation(*, as_of: datetime | None = None) -> jobs.JobCounts:
     """Validate runtime grants and run one escalation sweep."""
-    await validate_runtime_engine(engine, settings.audit_runtime_role)
-    try:
-        async with AsyncSessionLocal() as db:
-            result = await escalate_overdue_appeals(db, as_of=as_of)
-            if result.escalated > 0:
-                await notify_wakeup(db)
-        logger.info(
-            "grade_appeals.escalation_completed",
-            extra={"escalated": result.escalated},
-        )
-        return result
-    finally:
-        await engine.dispose()
+    return await jobs.run_standalone(
+        "escalate_grade_appeals",
+        lambda db: jobs.escalate_grade_appeals(db, as_of=as_of),
+    )
 
 
 def main() -> None:

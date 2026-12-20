@@ -269,7 +269,7 @@ async def get_enrollment_summary(
     *,
     student_id: uuid.UUID,
     academic_term_id: uuid.UUID,
-    prescribed_load: Decimal,
+    prescribed_load: Decimal | None,
     standing_reduction: Decimal,
 ) -> EnrollmentSummaryRead:
     return await service.get_enrollment_summary(

@@ -46,6 +46,7 @@ docker run -d --name cbp-load-db -p 55432:5432 \
 export DATABASE_URL=postgresql://postgres:postgres@localhost:55432/app
 export DIRECT_DATABASE_URL=$DATABASE_URL
 export JWT_SECRET=load-test-secret-that-is-at-least-32-characters
+export PII_ENCRYPTION_KEY=$(python -c "import secrets; print(secrets.token_hex(32))")
 export ENVIRONMENT=development
 export DEBUG=false
 export LOG_LEVEL=WARNING

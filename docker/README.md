@@ -120,14 +120,16 @@ Run one:
 docker run -p 8001:8001 \
   -e DATABASE_URL="postgresql://..." \
   -e JWT_SECRET="$(python -c 'import secrets;print(secrets.token_urlsafe(48))')" \
+  -e PII_ENCRYPTION_KEY="..." \
   -e ENVIRONMENT=production \
   -e LOG_JSON=true \
   api-student:latest
 ```
 
-All three apps must share `DATABASE_URL` and `JWT_SECRET`: a token issued by one
-app is accepted by the others, because they verify it with the same secret and
-resolve permissions from the same database.
+All three apps must share `DATABASE_URL`, `JWT_SECRET`, and the
+`PII_ENCRYPTION_*` keys: a token issued by one app is accepted by the others,
+because they verify it with the same secret and resolve permissions from the same
+database, and each reads personal data the others encrypted.
 
 **Secrets are injected at runtime, never baked in.** Anyone who can pull an image
 can read every layer of it.
@@ -139,6 +141,9 @@ can read every layer of it.
 | `DATABASE_URL` | yes | pooled URL for the app |
 | `DIRECT_DATABASE_URL` | for migrations | non-pooled; Neon's pooler breaks Alembic |
 | `JWT_SECRET` | yes | at least 32 chars, or the app refuses to start; the same value in every app |
+| `PII_ENCRYPTION_KEY` | yes | 32 random bytes in hex or base64, or the app refuses to start; the same value in every app. See [PII-ENCRYPTION.md](../docs/tech-book/PII-ENCRYPTION.md) |
+| `PII_ENCRYPTION_KEY_ID` | no | id of the current key, default `k2` |
+| `PII_ENCRYPTION_PREVIOUS_KEYS` | while old rows exist | JSON object of key id to key, read only |
 | `ENVIRONMENT` | yes | `production` closes `/docs`, `/scalar`, and `/openapi.json` |
 | `LOG_JSON` | no | `true` in deployed environments |
 | `CORS_ORIGINS` | no | JSON array of browser origins |
@@ -152,6 +157,7 @@ clear failure. The admin image carries Alembic and sets `ALEMBIC_CONFIG`, so:
 
 ```bash
 docker run --rm -e DIRECT_DATABASE_URL="..." -e DATABASE_URL="..." -e JWT_SECRET="..." \
+  -e PII_ENCRYPTION_KEY="..." \
   api-admin:latest alembic upgrade head
 ```
 

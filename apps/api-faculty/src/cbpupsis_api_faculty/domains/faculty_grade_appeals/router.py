@@ -61,6 +61,45 @@ async def list_grade_appeals(
     )
 
 
+@router.get(
+    "/grade-appeals/{appealId}/evidence",
+    response_class=Response,
+    operation_id="download_faculty_grade_appeal_evidence",
+    responses={
+        200: {
+            "description": "The evidence file the student uploaded.",
+            "content": {
+                "application/pdf": {},
+                "image/jpeg": {},
+                "image/png": {},
+            },
+        },
+        404: {
+            "description": "RESOURCE_NOT_FOUND: missing, or on a section the caller "
+            "does not teach."
+        },
+    },
+)
+async def download_grade_appeal_evidence(
+    appealId: uuid.UUID,
+    user: CurrentUser = Depends(require_faculty_session),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Download the evidence of an appeal the caller can already read."""
+    evidence = await service.get_faculty_appeal_evidence(
+        db, faculty_id=user.id, appeal_id=appealId
+    )
+    return Response(
+        content=evidence.content,
+        media_type=evidence.content_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{evidence.filename}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.patch(
     "/grade-appeals/{appealId}",
     response_model=GradeAppealDecisionRead,

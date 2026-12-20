@@ -118,6 +118,23 @@ async def get_active_session(
     )
 
 
+async def get_session_last_activity(
+    db: AsyncSession, user_id: uuid.UUID, session_id: uuid.UUID
+) -> datetime | None:
+    """Return one session's last activity without locking it, or ``None``.
+
+    SQL::
+
+        SELECT last_activity_at FROM user_active_sessions
+        WHERE id=:id AND user_id=:user
+    """
+    return await db.scalar(
+        select(UserActiveSession.last_activity_at).where(
+            UserActiveSession.id == session_id, UserActiveSession.user_id == user_id
+        )
+    )
+
+
 def add_active_session(db: AsyncSession, **fields) -> None:
     """Stage a session. SQL:: INSERT INTO user_active_sessions (...) VALUES (...)"""
     db.add(UserActiveSession(**fields))

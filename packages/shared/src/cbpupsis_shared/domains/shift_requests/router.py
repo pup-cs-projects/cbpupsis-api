@@ -163,7 +163,13 @@ def build_admin_router(read_guard, decide_guard) -> APIRouter:
                     "scope."
                 )
             },
-            409: {"description": ("APPROVAL_OUT_OF_ORDER or REQUEST_ALREADY_DECIDED.")},
+            409: {
+                "description": (
+                    "APPROVAL_OUT_OF_ORDER, REQUEST_ALREADY_DECIDED, or "
+                    "SHIFT_TARGET_CURRICULUM_MISSING when applying to a program "
+                    "with no active curriculum."
+                )
+            },
             422: {
                 "description": (
                     "DECISION_REMARKS_REQUIRED when rejecting without remarks."

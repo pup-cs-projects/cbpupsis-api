@@ -133,6 +133,9 @@ USER_EXPORT_BATCH_SIZE = 500
 #: The CSV export's header row (AC-ADM-002.9: name, id, role, and status).
 USER_EXPORT_COLUMNS: tuple[str, ...] = ("name", "institutionalId", "role", "status")
 
+#: Rows rewritten per commit when personal data moves to a new key.
+PII_BATCH_SIZE = 200
+
 #: The audit action one CSV export of the user list records.
 USER_EXPORTED_ACTION = "user.exported"
 
