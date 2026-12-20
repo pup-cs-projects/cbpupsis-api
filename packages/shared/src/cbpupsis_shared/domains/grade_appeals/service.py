@@ -28,6 +28,7 @@ from cbpupsis_shared.domains.grade_appeals.constants import (
     CORRECTION_OF_ENTRY_NOTICE,
     DECISION_APPROVE,
     ESCALATION_DAYS,
+    EVIDENCE_EXTENSIONS,
     GRADE_APPEAL_CORRECTION_REQUIRED_EVENT,
     GRADE_APPEAL_DECIDED_ACTION,
     GRADE_APPEAL_DECIDED_EVENT,
@@ -55,6 +56,7 @@ from cbpupsis_shared.domains.grade_appeals.schemas import (
     GradeAppealDecision,
     GradeAppealDecisionRead,
     GradeAppealEscalationResult,
+    GradeAppealEvidence,
     GradeAppealPage,
     GradeAppealRead,
     GradeAppealReviewRead,
@@ -303,6 +305,18 @@ async def list_student_appeals(
     return await _hydrate(db, rows, with_student=False)
 
 
+async def _evidence(db: AsyncSession, row) -> GradeAppealEvidence:
+    content = await repository.get_evidence_content(db, row.id)
+    extension = EVIDENCE_EXTENSIONS.get(row.evidence_content_type)
+    if content is None or extension is None:
+        raise ResourceNotFoundError
+    return GradeAppealEvidence(
+        content=content,
+        content_type=row.evidence_content_type,
+        filename=f"grade-appeal-evidence.{extension}",
+    )
+
+
 def _page_args(limit: int, offset: int) -> None:
     if not 1 <= limit <= 100 or offset < 0:
         raise GradeAppealValidationError("Invalid pagination.")
@@ -319,6 +333,17 @@ async def list_faculty_appeals(
     )
     items = await _hydrate(db, rows, with_student=True)
     return GradeAppealPage(items=items, total=total, limit=limit, offset=offset)
+
+
+@logged("grade_appeals.get_faculty_appeal_evidence", fields=("faculty_id", "appeal_id"))
+async def get_faculty_appeal_evidence(
+    db: AsyncSession, *, faculty_id: uuid.UUID, appeal_id: uuid.UUID
+) -> GradeAppealEvidence:
+    """The evidence file of an appeal in :func:`list_faculty_appeals`, else 404."""
+    row = await repository.get_appeal(db, appeal_id)
+    if row is None or row.faculty_id != faculty_id:
+        raise ResourceNotFoundError
+    return await _evidence(db, row)
 
 
 async def _decide(
@@ -438,6 +463,28 @@ async def list_admin_appeals(
     )
     items = await _hydrate(db, rows, with_student=True)
     return GradeAppealPage(items=items, total=total, limit=limit, offset=offset)
+
+
+@logged("grade_appeals.get_admin_appeal_evidence", fields=("appeal_id",))
+async def get_admin_appeal_evidence(
+    db: AsyncSession,
+    *,
+    position: str,
+    department: str | None,
+    college: str | None,
+    appeal_id: uuid.UUID,
+) -> GradeAppealEvidence:
+    """The evidence file of an appeal in :func:`list_admin_appeals`, else 404."""
+    scope = _admin_scope(position=position, department=department, college=college)
+    row = await repository.get_appeal(db, appeal_id)
+    if (
+        row is None
+        or row.escalated_at is None
+        or scope["department"] not in {None, row.department}
+        or scope["college"] not in {None, row.college}
+    ):
+        raise ResourceNotFoundError
+    return await _evidence(db, row)
 
 
 @logged("grade_appeals.decide_escalated_appeal", fields=("actor_id", "appeal_id"))

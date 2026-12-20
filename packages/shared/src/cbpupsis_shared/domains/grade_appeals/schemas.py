@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
@@ -81,6 +82,15 @@ class GradeAppealDecision(GradeAppealDTO):
     @classmethod
     def trim_remarks(cls, value: str | None) -> str | None:
         return value.strip() or None if value else None
+
+
+@dataclass(frozen=True, slots=True)
+class GradeAppealEvidence:
+    """The evidence file as a download. Bytes, so it is never a JSON body."""
+
+    content: bytes
+    content_type: str
+    filename: str
 
 
 class GradeAppealEscalationResult(GradeAppealDTO):

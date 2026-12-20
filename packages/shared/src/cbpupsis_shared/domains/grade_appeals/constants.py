@@ -31,6 +31,12 @@ ACCEPTED_EVIDENCE_TYPES: tuple[str, ...] = (
     "image/jpeg",
     "image/png",
 )
+#: The download's file extension for each stored content type.
+EVIDENCE_EXTENSIONS: dict[str, str] = {
+    "application/pdf": "pdf",
+    "image/jpeg": "jpg",
+    "image/png": "png",
+}
 MAX_REASON_LENGTH = 4000
 MAX_REMARKS_LENGTH = 4000
 
