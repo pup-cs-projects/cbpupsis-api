@@ -48,7 +48,7 @@ NOW = datetime(2026, 12, 17, 4, 0, tzinfo=UTC)
 #: A new per-row query (an N+1) or a panel that starts writing changes this.
 #: If a panel legitimately needs one more read, raise it in the same PR and
 #: say why; never raise it to make a history-dependent count pass.
-DASHBOARD_STATEMENTS = 14
+DASHBOARD_STATEMENTS = 13
 
 
 async def _student(db: AsyncSession, number: str) -> tuple[User, Program]:

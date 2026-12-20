@@ -27,7 +27,19 @@ import uuid
 from collections.abc import Collection
 from datetime import date, datetime
 
-from sqlalchemy import Select, delete, func, or_, select, union_all
+from sqlalchemy import (
+    Select,
+    Text,
+    and_,
+    delete,
+    func,
+    literal,
+    or_,
+    select,
+    type_coerce,
+    union_all,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cbpupsis_database.models.users import (
@@ -38,6 +50,14 @@ from cbpupsis_database.models.users import (
     User,
     UserAvatar,
     UserProfile,
+)
+from cbpupsis_database.pii import EncryptedDate, EncryptedString
+
+#: Every table holding encrypted personal data, with its primary key column.
+#: ``tests/domains/users/test_pii_encryption.py`` fails when one is missing.
+ENCRYPTED_TABLES = (
+    (UserProfile.__table__, UserProfile.__table__.c.user_id),
+    (EmergencyContact.__table__, EmergencyContact.__table__.c.id),
 )
 
 #: The base of every user lookup: soft-deleted rows excluded once, here, so no
@@ -892,6 +912,8 @@ async def list_emergency_contacts(
         select(EmergencyContact)
         .where(EmergencyContact.user_id == user_id)
         .order_by(EmergencyContact.is_primary.desc(), EmergencyContact.id.asc())
+        # Read again after waiting on the account lock, never from memory.
+        .execution_options(populate_existing=True)
     )
     return list(result.all())
 
@@ -1131,3 +1153,94 @@ def update_student_program(
     profile.program_id = program_id
     profile.curriculum_id = curriculum_id
     return profile
+
+
+def _encrypted_columns(table) -> list:
+    return [
+        column
+        for column in table.columns
+        if isinstance(column.type, EncryptedString | EncryptedDate)
+    ]
+
+
+async def list_encrypted_rows(
+    db: AsyncSession,
+    table,
+    key,
+    *,
+    after: uuid.UUID | None,
+    limit: int,
+    stale_prefix: str | None = None,
+) -> list[tuple[uuid.UUID, dict[str, str]]]:
+    """Return the next rows' encrypted columns exactly as stored, never decrypted.
+
+    With ``stale_prefix``, only rows holding a value that does not start with it.
+
+    SQL, for ``user_profiles`` (one OR branch per encrypted column)::
+
+        SELECT user_id, birthdate, personal_email, phone_number, home_address,
+               current_address
+        FROM user_profiles
+        WHERE user_id > :after
+          AND ((birthdate IS NOT NULL AND birthdate NOT LIKE :stale_prefix || '%')
+               OR ...)
+        ORDER BY user_id LIMIT :limit
+    """
+    stored = {c.name: type_coerce(c, Text) for c in _encrypted_columns(table)}
+    query = select(key, *(value.label(name) for name, value in stored.items()))
+    if after is not None:
+        query = query.where(key > after)
+    if stale_prefix is not None:
+        query = query.where(
+            or_(
+                *(
+                    and_(
+                        value.is_not(None),
+                        ~value.startswith(stale_prefix, autoescape=True),
+                    )
+                    for value in stored.values()
+                )
+            )
+        )
+    rows = (await db.execute(query.order_by(key).limit(limit))).all()
+    return [
+        (
+            row[0],
+            {
+                name: value
+                for name, value in zip(stored, row[1:], strict=True)
+                if value is not None
+            },
+        )
+        for row in rows
+    ]
+
+
+async def replace_encrypted_values(
+    db: AsyncSession,
+    table,
+    key,
+    row_id: uuid.UUID,
+    *,
+    stored: dict[str, str],
+    replacement: dict[str, str],
+) -> bool:
+    """Swap stored values for re-encrypted ones, only if they are still the same.
+
+    A row the app changed in the meantime is left alone, so a newer value is
+    never overwritten with an older one. Returns whether the row was changed.
+
+    SQL, for one column::
+
+        UPDATE user_profiles SET phone_number = :replacement
+        WHERE user_id = :row_id AND phone_number = :stored
+    """
+    result = await db.execute(
+        update(table)
+        .where(
+            key == row_id,
+            *(type_coerce(table.c[name], Text) == stored[name] for name in replacement),
+        )
+        .values({name: literal(value, Text) for name, value in replacement.items()})
+    )
+    return result.rowcount == 1

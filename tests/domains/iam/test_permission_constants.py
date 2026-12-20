@@ -31,6 +31,7 @@ from cbpupsis_api_admin.domains.monitoring import constants as monitoring_consta
 from cbpupsis_api_admin.domains.superadmin_ops import (
     constants as superadmin_ops_constants,
 )
+from cbpupsis_api_student.domains.dashboard import constants as dashboard_constants
 from cbpupsis_api_student.domains.items import constants as items_constants
 from cbpupsis_api_student.domains.schedule import constants as schedule_constants
 from cbpupsis_api_student.domains.student_profile import (
@@ -54,6 +55,7 @@ DOMAIN_CONSTANTS: dict[str, ModuleType] = {
     "auth": auth_constants,
     "billing": billing_constants,
     "curriculum": curriculum_constants,
+    "dashboard": dashboard_constants,
     "users": users_constants,
     "iam": iam_constants,
     "items": items_constants,

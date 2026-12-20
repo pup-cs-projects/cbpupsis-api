@@ -35,7 +35,7 @@ uv sync                            # virtualenv with every workspace member and 
 uv run pre-commit install          # commit and commit-message hooks
 mkdir -p env/student env/faculty env/admin
 for app in student faculty admin; do cp env.example env/$app/env.dev; done
-# fill in JWT_SECRET and the two database URLs, the same in all three (see CONTRIBUTING.md)
+# fill in JWT_SECRET, PII_ENCRYPTION_KEY, and the two database URLs, the same in all three (see CONTRIBUTING.md)
 
 uv run pytest -q                   # should pass before you change anything
 make setup                         # build, migrate, start, and seed with Docker

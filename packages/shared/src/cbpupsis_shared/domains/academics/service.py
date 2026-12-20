@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Collection
 from datetime import UTC, date, datetime, time
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +18,9 @@ from cbpupsis_shared.domains.academics.schemas import (
     HolidayRead,
     TermRead,
 )
+
+#: Calendar dates are Philippine dates, so "today" is read there.
+MANILA = ZoneInfo("Asia/Manila")
 
 
 def _to_utc(dt: datetime) -> datetime:
@@ -149,8 +153,9 @@ def get_term_periods(
 async def list_upcoming_events(
     db: AsyncSession, term_id: uuid.UUID, limit: int = 10
 ) -> list[AcademicEventRead]:
-    """Return academic calendar events for the given term."""
-    rows = await repository.list_events_for_term(db, term_id, limit=limit)
+    """Return the term's calendar events that have not finished, soonest first."""
+    today = datetime.now(MANILA).date()
+    rows = await repository.list_events_for_term(db, term_id, today=today, limit=limit)
     events: list[AcademicEventRead] = []
     for r in rows:
         starts_at = datetime.combine(r.start_date, time.min, tzinfo=UTC)

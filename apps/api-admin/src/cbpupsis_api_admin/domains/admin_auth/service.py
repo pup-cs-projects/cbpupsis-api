@@ -43,7 +43,7 @@ from cbpupsis_shared.domains.auth.exceptions import (
     MfaEnrollmentRequiredError,
     UnverifiedEmailError,
 )
-from cbpupsis_shared.domains.auth.schemas import RefreshRequest
+from cbpupsis_shared.domains.auth.schemas import RefreshRequest, TokenPair
 from cbpupsis_shared.domains.iam import service as iam_service
 from cbpupsis_shared.domains.iam.constants import (
     ADMIN_GROUPS,
@@ -129,7 +129,7 @@ async def login_admin(
             mfa=False,
             claims=claims,
         )
-        return _admin_pair(pair.access_token, pair.refresh_token, position, profile)
+        return _admin_pair(pair, position, profile)
 
     enrolled = await auth_client.enrolled_factors(db, subject.user_id)
     token, webauthn_challenge, jti = auth_client.create_challenge_token(
@@ -310,7 +310,7 @@ async def refresh_admin(db: AsyncSession, request: RefreshRequest) -> AdminToken
     pair = await auth_client.refresh_role_session(
         db, request.refresh_token, session_claims=claims
     )
-    return _admin_pair(pair.access_token, pair.refresh_token, position, profile)
+    return _admin_pair(pair, position, profile)
 
 
 async def logout_admin(db: AsyncSession, request: RefreshRequest) -> None:
@@ -390,20 +390,14 @@ async def _complete_sign_in(
         mfa=True,
         claims=claims,
     )
-    return _admin_pair(
-        pair.access_token, pair.refresh_token, position, challenge.profile
-    )
+    return _admin_pair(pair, position, challenge.profile)
 
 
 def _admin_pair(
-    access_token: str,
-    refresh_token: str,
-    position: AdminPosition,
-    profile: AdminProfileRead,
+    pair: TokenPair, position: AdminPosition, profile: AdminProfileRead
 ) -> AdminTokenPair:
     return AdminTokenPair(
-        access_token=access_token,
-        refresh_token=refresh_token,
+        **pair.model_dump(),
         position=position,
         department_id=profile.department,
         college_id=profile.college,
@@ -531,7 +525,7 @@ async def refresh_superadmin(
     claims = auth_client.decode_refresh_session(request.refresh_token)
     # Refreshing only keeps the session alive; what it mints is still guarded.
     sid = await auth_client.check_superadmin_session(
-        db, claims, allow_password_change=True
+        db, claims, allow_password_change=True, always_touch=True
     )
     user_id = uuid.UUID(str(claims["sub"]))
     pair = await auth_client.refresh_role_session(

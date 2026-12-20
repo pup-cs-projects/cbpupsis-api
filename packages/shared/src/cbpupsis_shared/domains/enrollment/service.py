@@ -380,9 +380,13 @@ async def get_enrollment_summary(
     *,
     student_id: uuid.UUID,
     academic_term_id: uuid.UUID,
-    prescribed_load: Decimal,
+    prescribed_load: Decimal | None,
     standing_reduction: Decimal,
 ) -> EnrollmentSummaryRead:
+    """Return a term's enrolled units against the student's unit ceiling.
+
+    Without a prescribed load there is no ceiling to compute, so it is ``None``.
+    """
     enrolled_units, course_count = await repository.get_enrolled_units_and_course_count(
         db, student_id=student_id, academic_term_id=academic_term_id
     )
@@ -390,11 +394,15 @@ async def get_enrollment_summary(
         db, student_id=student_id, academic_term_id=academic_term_id
     )
 
-    effective_ceiling = compute_effective_ceiling(
-        CeilingStudent(
-            prescribed_load=prescribed_load,
-            approved_overload_units=approved_overload,
-            standing_reduction=standing_reduction,
+    effective_ceiling = (
+        None
+        if prescribed_load is None
+        else compute_effective_ceiling(
+            CeilingStudent(
+                prescribed_load=prescribed_load,
+                approved_overload_units=approved_overload,
+                standing_reduction=standing_reduction,
+            )
         )
     )
 

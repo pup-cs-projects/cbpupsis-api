@@ -5,7 +5,7 @@ account or holds; this sweep makes the notice independent of that. Each account
 is notified once per due date (``overdue_notified_at`` plus the email's dedupe
 key), so a rerun is harmless.
 
-Run on a schedule (EventBridge Scheduler firing one task per day)::
+Run on a schedule (deployed, the worker Lambda's ``daily`` job)::
 
     uv run python -m scripts.notify_overdue_accounts
     uv run python -m scripts.notify_overdue_accounts --as-of 2027-01-02T09:00:00+08:00
@@ -15,32 +15,20 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import logging
 from datetime import datetime
 
-from cbpupsis_core.config import settings
 from cbpupsis_core.logging import configure_logging
-from cbpupsis_database.runtime import validate_runtime_engine
-from cbpupsis_database.session import AsyncSessionLocal, engine
-from cbpupsis_shared.domains.billing.client import sweep_overdue_accounts
-from cbpupsis_shared.outbox import notify_wakeup
+from cbpupsis_shared import jobs
 
 configure_logging()
-logger = logging.getLogger(__name__)
 
 
-async def run_overdue_sweep(*, as_of: datetime | None = None) -> int:
+async def run_overdue_sweep(*, as_of: datetime | None = None) -> jobs.JobCounts:
     """Validate runtime grants and stage every owed overdue notice."""
-    await validate_runtime_engine(engine, settings.audit_runtime_role)
-    try:
-        async with AsyncSessionLocal() as db:
-            notified = await sweep_overdue_accounts(db, as_of=as_of)
-            if notified > 0:
-                await notify_wakeup(db)
-        logger.info("billing.overdue_sweep_completed", extra={"notified": notified})
-        return notified
-    finally:
-        await engine.dispose()
+    return await jobs.run_standalone(
+        "notify_overdue_accounts",
+        lambda db: jobs.notify_overdue_accounts(db, as_of=as_of),
+    )
 
 
 def main() -> None:

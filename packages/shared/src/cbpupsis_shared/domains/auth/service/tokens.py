@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from cbpupsis_core.config import settings
 from cbpupsis_core.exceptions import UnauthorizedError
 from cbpupsis_shared.domains.audit import client as audit_client
 from cbpupsis_shared.domains.auth import repository
@@ -102,7 +103,9 @@ async def refresh(
     if token_claims.get("role") != ROLE_SUPERADMIN:
         # After the revocation above, so an idle session's token dies too. The
         # Superadmin refresh checks its own session before calling here.
-        await check_session(db, token_claims, allow_password_change=True)
+        await check_session(
+            db, token_claims, allow_password_change=True, always_touch=True
+        )
 
     # Committed before the gate can raise, so the token presented here stays
     # revoked either way. Letting the rollback resurrect it would hand a
@@ -241,4 +244,9 @@ async def issue_pair(
     if commit:
         await db.commit()
 
-    return TokenPair(access_token=access_token, refresh_token=refresh_token)
+    return TokenPair(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        password_change_required=user.password_change_required,
+        idle_timeout_seconds=settings.session_idle_timeout_minutes * 60,
+    )

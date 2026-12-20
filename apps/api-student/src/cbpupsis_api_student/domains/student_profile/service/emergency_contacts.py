@@ -12,7 +12,9 @@ from cbpupsis_api_student.domains.student_profile.exceptions import (
     ProfileValidationError,
 )
 from cbpupsis_api_student.domains.student_profile.schemas import (
+    EmergencyContactCreate,
     EmergencyContactDetailRead,
+    EmergencyContactUpdate,
 )
 from cbpupsis_api_student.domains.student_profile.service._common import (
     stage_audit_row,
@@ -46,12 +48,8 @@ def _validate_contact_payload(
     errors: dict[str, str] = {}
     cleaned: dict[str, Any] = {}
 
-    name_key = "contact_name" if "contact_name" in payload else "name"
-    phone_key = "phone_number" if "phone_number" in payload else "phone"
-    primary_key = "is_primary" if "is_primary" in payload else "isPrimary"
-
-    if not partial or name_key in payload:
-        raw_name = payload.get(name_key)
+    if not partial or "name" in payload:
+        raw_name = payload.get("name")
         if not isinstance(raw_name, str) or not raw_name.strip():
             errors["name"] = "Contact name is required."
         else:
@@ -64,8 +62,8 @@ def _validate_contact_payload(
         else:
             cleaned["relationship"] = raw_rel.strip()[:50]
 
-    if not partial or phone_key in payload:
-        valid_phone = validate_philippine_mobile(payload.get(phone_key))
+    if not partial or "phone" in payload:
+        valid_phone = validate_philippine_mobile(payload.get("phone"))
         if valid_phone is None:
             errors["phone"] = (
                 "Expected Philippine mobile format (+639XXXXXXXXX or 09XXXXXXXXX)."
@@ -73,15 +71,14 @@ def _validate_contact_payload(
         else:
             cleaned["phone_number"] = valid_phone
 
-    if "email" in payload or "emailAddress" in payload:
-        email_key = "emailAddress" if "emailAddress" in payload else "email"
-        raw_email = payload.get(email_key)
+    if "email" in payload:
+        raw_email = payload.get("email")
         if raw_email is None or (isinstance(raw_email, str) and not raw_email.strip()):
             cleaned["email"] = None
         else:
             valid_email = validate_email(raw_email)
             if valid_email is None:
-                errors[email_key] = (
+                errors["email"] = (
                     "Expected a valid email address (e.g. name@example.com)."
                 )
             else:
@@ -98,8 +95,8 @@ def _validate_contact_payload(
             else:
                 cleaned["address"] = valid_addr
 
-    if primary_key in payload:
-        raw_primary = payload.get(primary_key)
+    if "isPrimary" in payload:
+        raw_primary = payload.get("isPrimary")
         if not isinstance(raw_primary, bool):
             errors["isPrimary"] = "Expected a boolean flag."
         else:
@@ -122,11 +119,13 @@ async def create_emergency_contact(
     db: AsyncSession,
     *,
     actor_id: uuid.UUID,
-    payload: dict[str, Any],
+    data: EmergencyContactCreate,
     ip_address: str | None = None,
 ) -> EmergencyContactDetailRead:
     """Create a new emergency contact and record an audit entry (AC-102.5)."""
-    cleaned, errors = _validate_contact_payload(payload, partial=False)
+    cleaned, errors = _validate_contact_payload(
+        data.model_dump(exclude_unset=True), partial=False
+    )
     if errors:
         raise ProfileValidationError(errors)
 
@@ -167,10 +166,13 @@ async def update_emergency_contact(
     *,
     actor_id: uuid.UUID,
     contact_id: uuid.UUID,
-    payload: dict[str, Any],
+    data: EmergencyContactUpdate,
     ip_address: str | None = None,
 ) -> EmergencyContactDetailRead:
-    """Update an emergency contact owned by the student (AC-102.5)."""
+    """Update an emergency contact owned by the student (AC-STU-002.5).
+
+    Writes one audit record per changed field (AC-STU-002.8).
+    """
     existing = await users_client.get_emergency_contact(db, contact_id)
     if existing is None or existing.user_id != actor_id:
         if existing is not None:
@@ -180,7 +182,9 @@ async def update_emergency_contact(
             )
         raise ResourceNotFoundError
 
-    cleaned, errors = _validate_contact_payload(payload, partial=True)
+    cleaned, errors = _validate_contact_payload(
+        data.model_dump(exclude_unset=True), partial=True
+    )
     if not cleaned and not errors:
         errors["contact"] = "Provide at least one field to update."
     if errors:
@@ -194,17 +198,21 @@ async def update_emergency_contact(
         if updated is None:
             raise ResourceNotFoundError
         detail = _to_contact_detail(updated)
-        stage_audit_row(
-            db,
-            action="emergency_contact.updated",
-            actor_id=actor_id,
-            target_type="emergency_contact",
-            target_id=str(contact_id),
-            field="emergencyContact",
-            prior_value=prior_snapshot,
-            new_value=detail.model_dump(mode="json"),
-            ip_address=ip_address,
-        )
+        new_snapshot = detail.model_dump(mode="json")
+        for field, prior_value in prior_snapshot.items():
+            if new_snapshot[field] == prior_value:
+                continue
+            stage_audit_row(
+                db,
+                action="emergency_contact.updated",
+                actor_id=actor_id,
+                target_type="emergency_contact",
+                target_id=str(contact_id),
+                field=field,
+                prior_value=prior_value,
+                new_value=new_snapshot[field],
+                ip_address=ip_address,
+            )
         await db.commit()
     except Exception:
         await db.rollback()

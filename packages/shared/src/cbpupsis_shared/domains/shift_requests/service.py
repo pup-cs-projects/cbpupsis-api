@@ -45,6 +45,7 @@ from cbpupsis_shared.domains.shift_requests.exceptions import (
     RequestAlreadyDecidedError,
     ShiftHoldOpenError,
     ShiftRequestAlreadyOpenError,
+    ShiftTargetCurriculumMissingError,
 )
 from cbpupsis_shared.domains.shift_requests.schemas import (
     ShiftRequestCreate,
@@ -454,6 +455,10 @@ async def decide_shift_request(
                 program_id=target_program.id,
                 admission_year=admission_year,
             )
+            if target_curriculum is None:
+                # Applying anyway would leave the student with no curriculum,
+                # and so with no prescribed load and no courses to enroll in.
+                raise ShiftTargetCurriculumMissingError(target_program.code)
             previous_curriculum = (
                 await curriculum_client.get_curriculum(
                     db, student_profile.curriculum_id
@@ -463,7 +468,7 @@ async def decide_shift_request(
             )
             next_term = await academics_client.get_next_term(db)
 
-            new_curriculum_id = target_curriculum.id if target_curriculum else None
+            new_curriculum_id = target_curriculum.id
             (
                 old_program_id,
                 old_curriculum_id,
@@ -497,10 +502,8 @@ async def decide_shift_request(
                 "studentId": str(row.student_id),
                 "programId": str(target_program.id),
                 "programCode": target_program.code,
-                "curriculumId": str(new_curriculum_id) if new_curriculum_id else None,
-                "curriculumYear": (
-                    target_curriculum.curriculum_year if target_curriculum else None
-                ),
+                "curriculumId": str(new_curriculum_id),
+                "curriculumYear": target_curriculum.curriculum_year,
                 "effectiveTermId": (
                     str(row.effective_term_id) if row.effective_term_id else None
                 ),

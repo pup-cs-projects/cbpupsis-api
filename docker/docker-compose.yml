@@ -22,9 +22,9 @@ name: cbpupsis-api
 # Each app reads its own file, env/<app>/env.<stage>, which is gitignored.
 # ENV_FILE is set by the Makefile from `env=dev|staging`, so one compose file
 # serves both. The migrate service and the worker run the admin image, so they
-# read the admin file. DATABASE_URL, DIRECT_DATABASE_URL, and JWT_SECRET must be
-# identical in all three files: the apps share one database, and a token issued
-# by one app is verified by the others.
+# read the admin file. DATABASE_URL, DIRECT_DATABASE_URL, JWT_SECRET, and the
+# PII_ENCRYPTION_* keys must be identical in all three files: the apps share one
+# database, and a token issued by one app is verified by the others.
 
 # What every container that runs workspace code shares.
 x-workspace: &workspace

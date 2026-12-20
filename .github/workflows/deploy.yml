@@ -114,10 +114,12 @@ jobs:
           mask-aws-account-id: true
 
       - name: alembic upgrade head
-        # Settings needs DATABASE_URL and JWT_SECRET to load at all; Alembic then
+        # Settings needs DATABASE_URL, JWT_SECRET, and the personal data keys
+        # (docs/tech-book/PII-ENCRYPTION.md) to load at all; Alembic then
         # connects with DIRECT_DATABASE_URL, the migration owner (never given to
-        # a function). Every value is masked before anything could print it,
-        # and none is written to GITHUB_ENV, so no later step can see them.
+        # a function). Every value is masked before anything could print it (not
+        # the key id: it is a label, and masking "k2" would garble the log), and
+        # none is written to GITHUB_ENV, so no later step can see them.
         env:
           ENVIRONMENT_NAME: ${{ needs.target.outputs.environment }}
         run: |
@@ -125,12 +127,26 @@ jobs:
           migration=$(aws secretsmanager get-secret-value --secret-id "cbpupsis/$ENVIRONMENT_NAME/migration" --query SecretString --output text)
           while IFS= read -r value; do
             [ -n "$value" ] && echo "::add-mask::$value"
-          done < <(jq -r '.[] | tostring' <<<"$app"; jq -r '.[] | tostring' <<<"$migration")
+          done < <(
+            jq -r 'del(.PII_ENCRYPTION_KEY_ID) | .[] | tostring' <<<"$app"
+            jq -r '.[] | tostring' <<<"$migration"
+            jq -r '(.PII_ENCRYPTION_PREVIOUS_KEYS // empty) | fromjson | .[]' <<<"$app"
+          )
 
           DATABASE_URL=$(jq -r '.DATABASE_URL' <<<"$app")
           JWT_SECRET=$(jq -r '.JWT_SECRET' <<<"$app")
           DIRECT_DATABASE_URL=$(jq -r '.DIRECT_DATABASE_URL' <<<"$migration")
           export DATABASE_URL JWT_SECRET DIRECT_DATABASE_URL
+          PII_ENCRYPTION_KEY=$(jq -r '.PII_ENCRYPTION_KEY // empty' <<<"$app")
+          if [ -z "$PII_ENCRYPTION_KEY" ]; then
+            echo "::error::The app secret has no PII_ENCRYPTION_KEY. See docs/tech-book/PII-ENCRYPTION.md."
+            exit 1
+          fi
+          export PII_ENCRYPTION_KEY
+          for name in PII_ENCRYPTION_KEY_ID PII_ENCRYPTION_PREVIOUS_KEYS; do
+            value=$(jq -r --arg name "$name" '.[$name] // empty' <<<"$app")
+            if [ -n "$value" ]; then export "$name=$value"; fi
+          done
 
           uv run alembic -c packages/migrations/alembic.ini upgrade head
 
@@ -139,6 +155,11 @@ jobs:
           # every user without it until someone ran the seed by hand. The seed
           # only adds what is missing, so running it on every deploy is safe.
           uv run python -m scripts.seed_iam
+
+          # Opens every stored personal data value with the keys above and prints
+          # counts only. A wrong or missing key stops the release here, before
+          # any function runs a version that could not read it.
+          uv run python -m scripts.pii_keys check
 
       - name: Reset the shared demo accounts (staging only)
         # Teammates and the demo video sign in to staging with the shared demo
@@ -153,11 +174,24 @@ jobs:
           app=$(aws secretsmanager get-secret-value --secret-id "cbpupsis/$ENVIRONMENT_NAME/app" --query SecretString --output text)
           while IFS= read -r value; do
             [ -n "$value" ] && echo "::add-mask::$value"
-          done < <(jq -r '.[] | tostring' <<<"$app")
+          done < <(
+            jq -r 'del(.PII_ENCRYPTION_KEY_ID) | .[] | tostring' <<<"$app"
+            jq -r '(.PII_ENCRYPTION_PREVIOUS_KEYS // empty) | fromjson | .[]' <<<"$app"
+          )
 
           DATABASE_URL=$(jq -r '.DATABASE_URL' <<<"$app")
           JWT_SECRET=$(jq -r '.JWT_SECRET' <<<"$app")
           export DATABASE_URL JWT_SECRET
+          PII_ENCRYPTION_KEY=$(jq -r '.PII_ENCRYPTION_KEY // empty' <<<"$app")
+          if [ -z "$PII_ENCRYPTION_KEY" ]; then
+            echo "::error::The app secret has no PII_ENCRYPTION_KEY. See docs/tech-book/PII-ENCRYPTION.md."
+            exit 1
+          fi
+          export PII_ENCRYPTION_KEY
+          for name in PII_ENCRYPTION_KEY_ID PII_ENCRYPTION_PREVIOUS_KEYS; do
+            value=$(jq -r --arg name "$name" '.[$name] // empty' <<<"$app")
+            if [ -n "$value" ]; then export "$name=$value"; fi
+          done
           # The TOTP seed is encrypted with the key the APIs use to read it.
           MFA_ENCRYPTION_KEY=$(jq -r '.MFA_ENCRYPTION_KEY // empty' <<<"$app")
           if [ -n "$MFA_ENCRYPTION_KEY" ]; then export MFA_ENCRYPTION_KEY; fi

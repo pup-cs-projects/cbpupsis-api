@@ -8,7 +8,9 @@ Two ways to run it. The long-running loop (``python -m cbpupsis_shared.worker``)
 suits a container and wakes on LISTEN/NOTIFY. The one-shot drain
 (``python -m cbpupsis_shared.worker --once``, or :func:`lambda_handler` as a
 scheduled Lambda on EventBridge) processes every due message once and exits,
-with no listener: a frozen Lambda cannot hold a LISTEN connection open.
+with no listener: a frozen Lambda cannot hold a LISTEN connection open. The same
+Lambda also runs the scheduled jobs: an event with a ``job`` key runs that job
+from ``cbpupsis_shared.jobs`` instead of draining the outbox.
 
 Thin by design, like the app entry points: wiring and a loop. Every rule lives in
 ``cbpupsis_shared.outbox`` or in the handler being dispatched to.
@@ -313,13 +315,21 @@ async def _scheduled_run(*, deadline: float, check: bool) -> int:
     return await run_once(deadline=deadline)
 
 
-def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, int]:
-    """AWS Lambda entry point for the scheduled (EventBridge) one-shot drain.
+def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    """AWS Lambda entry point: the one-shot drain, or a named scheduled job.
 
-    A scheduled invocation also runs the health check first.
+    ``{"job": "<name>"}`` runs that job (``daily`` runs all five daily jobs) and
+    returns its counts; an unknown name raises. Every other event drains the
+    outbox, and a scheduled (EventBridge) one runs the health check first.
     """
     remaining = context.get_remaining_time_in_millis() / 1000
     deadline = time.monotonic() + max(remaining - LAMBDA_MARGIN_SECONDS, 0.0)
+    if isinstance(event, dict) and "job" in event:
+        # Imported on use: the jobs pull in most domains, and the drain, which
+        # runs far more often, should not pay for that on a cold start.
+        from cbpupsis_shared.jobs import run_job  # noqa: PLC0415
+
+        return asyncio.run(run_job(event["job"], deadline=deadline))
     check = isinstance(event, dict) and event.get("source") == SCHEDULED_EVENT_SOURCE
     return {"claimed": asyncio.run(_scheduled_run(deadline=deadline, check=check))}
 

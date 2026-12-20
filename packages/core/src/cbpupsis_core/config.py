@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import json
 import os
-from base64 import urlsafe_b64decode
+import re
+from base64 import b64decode, urlsafe_b64decode
 from collections.abc import MutableMapping
 from decimal import Decimal
 from functools import lru_cache
@@ -34,6 +35,73 @@ DEV_FRONTEND_URLS: dict[str, str] = {
     "admin": "http://localhost:3002",
     "superadmin": "http://localhost:3003",
 }
+
+
+#: A key id is written inside every encrypted value, so it stays short and plain.
+_PII_KEY_ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+#: The id the first encrypted rows (``enc:v1:``) are read with. Never current.
+LEGACY_PII_KEY_ID = "v1"
+
+
+def parse_pii_key(value: str) -> bytes:
+    """Return the 32 bytes of an AES-256 key written as hex or base64.
+
+    Both base64 alphabets are accepted, with or without padding. No error
+    carries the value.
+    """
+    text = value.strip()
+    if re.fullmatch(r"[0-9a-fA-F]{64}", text):
+        key = bytes.fromhex(text)
+    else:
+        standard = text.rstrip("=").replace("-", "+").replace("_", "/")
+        try:
+            key = b64decode(standard + "=" * (-len(standard) % 4), validate=True)
+        except ValueError:
+            key = b""
+    # 32 random bytes hold about 30 distinct values. Far fewer means a
+    # placeholder or a typed phrase, not a generated key.
+    if len(key) != 32 or len(set(key)) < 16:
+        raise ValueError(
+            "a PII encryption key must be 32 random bytes in hex or base64. "
+            'Generate one with: python -c "import secrets; '
+            'print(secrets.token_hex(32))"'
+        )
+    return key
+
+
+@lru_cache(maxsize=8)
+def _pii_keyring(key_id: str, key: str, previous: str) -> dict[str, bytes]:
+    """Parse the PII settings into ``{key id: key}``, the current key included."""
+    if not _PII_KEY_ID.match(key_id) or key_id == LEGACY_PII_KEY_ID:
+        raise ValueError(
+            "pii_encryption_key_id must be 1 to 32 letters, digits, '-' or '_', "
+            f"and not {LEGACY_PII_KEY_ID!r}, which names the first key"
+        )
+    keys: dict[str, bytes] = {}
+    if previous.strip():
+        # The decode error carries the whole text, so it never leaves here.
+        try:
+            entries = json.loads(previous)
+        except json.JSONDecodeError:
+            entries = None
+        if not isinstance(entries, dict) or not all(
+            isinstance(value, str) for value in entries.values()
+        ):
+            raise ValueError(
+                "pii_encryption_previous_keys must be a JSON object of key id to key"
+            )
+        for name, value in entries.items():
+            if not _PII_KEY_ID.match(name):
+                raise ValueError("pii_encryption_previous_keys has an invalid key id")
+            keys[name] = parse_pii_key(value)
+    current = parse_pii_key(key)
+    if keys.get(key_id, current) != current:
+        raise ValueError(
+            "pii_encryption_previous_keys holds a different key under the current "
+            "pii_encryption_key_id; a new key needs a new id"
+        )
+    keys[key_id] = current
+    return keys
 
 
 class Settings(BaseSettings):
@@ -131,6 +199,19 @@ class Settings(BaseSettings):
     mfa_encryption_key: SecretStr | None = None
     # Stable, dedicated AES-256 key; never derived from rotating JWT credentials.
     cor_encryption_key: SecretStr | None = None
+
+    # --- Personal data at rest (RA 10173) ---
+    #: AES-256 key for personal data columns (cbpupsis_database.pii): 32 random
+    #: bytes in hex or base64. Required, with no default, and never derived from
+    #: another secret, so signing keys can rotate without losing personal data.
+    pii_encryption_key: SecretStr
+    #: Names ``pii_encryption_key`` inside every value it encrypts. A new key
+    #: needs a new id.
+    pii_encryption_key_id: str = "k2"
+    #: JSON object of key id to key, for keys that only read: the replaced ones,
+    #: and ``v1`` for rows written before this setting existed.
+    pii_encryption_previous_keys: SecretStr | None = None
+
     webauthn_rp_id: str = "admin.cbpupsis"
     webauthn_origin: str = "https://admin.cbpupsis"
 
@@ -375,6 +456,16 @@ class Settings(BaseSettings):
         return DEV_FRONTEND_URLS.get(role or "", self.frontend_base_url)
 
     @property
+    def pii_keys(self) -> dict[str, bytes]:
+        """Every key personal data can be read with, by key id."""
+        previous = self.pii_encryption_previous_keys
+        return _pii_keyring(
+            self.pii_encryption_key_id,
+            self.pii_encryption_key.get_secret_value(),
+            previous.get_secret_value() if previous is not None else "",
+        )
+
+    @property
     def docs_enabled(self) -> bool:
         """Whether to expose interactive API documentation.
 
@@ -408,6 +499,12 @@ class Settings(BaseSettings):
                 'print(secrets.token_urlsafe(48))"'
             )
         return value
+
+    @model_validator(mode="after")
+    def check_pii_keys(self) -> Settings:
+        """Refuse to start with a weak, malformed, or ambiguous PII key."""
+        _ = self.pii_keys
+        return self
 
     def development_mfa_skip_for(self, role: str) -> bool:
         return (

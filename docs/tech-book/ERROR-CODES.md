@@ -30,6 +30,7 @@ answers them 403 `AUTH_INSUFFICIENT_ROLE`. Session and MFA contracts also apply.
 |---|---|---|
 | 409 | `SHIFT_HOLD_OPEN` | The student has one or more unresolved holds blocking a shift filing. `details.holds` lists the open holds. |
 | 409 | `SHIFT_REQUEST_ALREADY_OPEN` | The student already has an open shift request (`PENDING_RELEASE`, `PENDING_ACCEPTANCE`, or `PENDING_REGISTRAR`). `details` includes `requestId` and `state`. |
+| 409 | `SHIFT_TARGET_CURRICULUM_MISSING` | The Registrar applied a shift to a program with no active curriculum. Nothing is saved; publish a curriculum, then apply again. `details` includes `targetProgramCode`. |
 | 409 | `APPROVAL_OUT_OF_ORDER` | Decision attempted at the wrong workflow step or by a Dean outside that step's college. |
 | 409 | `REQUEST_ALREADY_DECIDED` | Decision attempted on an already applied or rejected shift request. |
 | 422 | `DECISION_REMARKS_REQUIRED` | Rejection attempted without non-blank remarks. |
@@ -49,7 +50,7 @@ The list answers only the caller's own requests, so it has no 404. Missing
 
 | HTTP | Code | Meaning |
 |---|---|---|
-| 404 | `RESOURCE_NOT_FOUND` | Existing shared code: the section has no posted final grade of the caller's, the appeal belongs to another student, the faculty member is not the faculty of record, or the appeal is not escalated or is outside the Chair's department. Nothing is saved. |
+| 404 | `RESOURCE_NOT_FOUND` | Existing shared code: the section has no posted final grade of the caller's, the appeal belongs to another student, the faculty member is not the faculty of record, or the appeal is not escalated or is outside the admin's department or college. The evidence downloads (`GET /api/v1/faculty/grade-appeals/{appealId}/evidence` and the same path under `/admin`) answer it for the same cases. Nothing is saved. |
 | 413 | `FILE_TOO_LARGE` | The evidence file is over 5 MB. Returns `field: "file"`, `acceptedFormats`, and `maxBytes`. Nothing is saved. |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | The evidence content is not a valid PDF, JPEG, or PNG (the file name and declared type are ignored). Same extra fields as above. Nothing is saved. |
 | 422 | `VALIDATION_ERROR` | The reason is empty or over 4000 characters. Returns `field: "reason"`. Nothing is saved. |
@@ -453,8 +454,8 @@ and counts toward the lockout without issuing a session.
 
 | Status | Code | Message | When | Raised in |
 |---|---|---|---|---|
-| 403 | `PROFILE_FIELD_LOCKED` | One or more fields cannot be changed here. | `PATCH /student/profile` included one or more locked master fields (`firstName`, `lastName`, `middleName`, `birthdate`, `gender`, `civilStatus`, `studentId`, `program`, `catalogYear`, `yearLevel`, `enrollmentStatus`). Nothing is written. Extra field `details` (`lockedFields`, `petitionRoute`). | `student_profile/exceptions.py` |
-| 422 | `VALIDATION_ERROR` | Validation failed for ... | `PATCH /student/profile` or an emergency-contact write supplied an invalid email address or a phone number outside the Philippine mobile format (`+639XXXXXXXXX` or `09XXXXXXXXX`). Nothing is written. Extra fields `fields`, `errors`, `details`. | `student_profile/exceptions.py` |
+| 403 | `PROFILE_FIELD_LOCKED` | One or more fields cannot be changed here. | `PATCH /student/profile` included one or more locked master fields (`firstName`, `lastName`, `middleName`, `birthdate`, `gender`, `civilStatus`, `studentId`, `program`, `programCode`, `catalogYear`, `yearLevel`, `enrollmentStatus`). Nothing is written. Extra field `details` (`lockedFields`, `petitionRoute`). | `student_profile/exceptions.py` |
+| 422 | `VALIDATION_ERROR` | Validation failed for ... | `PATCH /student/profile` or an emergency-contact write sent a field that is not documented, left out a required one, or supplied an invalid email address or a phone number outside the Philippine mobile format (`+639XXXXXXXXX` or `09XXXXXXXXX`). Nothing is written. Extra fields `fields`, `errors`, `details`. | `student_profile/exceptions.py` |
 | 413 | `FILE_TOO_LARGE` | File exceeds the 2 MB limit. Upload a JPEG or PNG image up to 2 MB. | `POST /student/profile/avatar` received a file larger than 2 MB (2,097,152 bytes). Nothing is saved. Extra fields `acceptedFormats`, `maxBytes`, and the same pair in `details`. | `student_profile/exceptions.py` |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Unsupported file format. Accepted formats are JPEG and PNG up to 2 MB. | `POST /student/profile/avatar` received content whose magic bytes are not JPEG or PNG (the file name and declared type are ignored), content with a JPEG or PNG signature that does not decode, a picture over 24 million pixels, or content that failed the upload security scan. Nothing is saved. Extra fields `acceptedFormats`, `maxBytes`, and the same pair in `details`. | `student_profile/exceptions.py` |
 | 404 | `RESOURCE_NOT_FOUND` | Resource not found. | A profile or emergency contact requested by id does not exist or belongs to another student. | `auth/exceptions.py` (raised by `student_profile/service.py`) |
@@ -490,7 +491,11 @@ arrive through the outbox.
 | Status | Code | Message | When | Raised in |
 |---|---|---|---|---|
 | 400 | `INVALID_INPUT` | One or more query parameters contain invalid values. | A limit parameter is out of range (< 1 or > 50) or a year parameter is malformed. | `dashboard/exceptions.py` |
-| 404 | `RESOURCE_NOT_FOUND` | The requested resource does not exist or is no longer available. | The requested dashboard is not the caller's own. Answers 404 rather than 403 to prevent probing student identifiers. | `dashboard/exceptions.py` |
+| 403 | | Missing required permission(s): ['ReadDashboard'] | A student session without `ReadDashboard`, which `seed_iam` grants to the student group. | `iam/exceptions.py` |
+
+A panel that cannot be read is not an HTTP error: the answer is 200 with the panel's
+value null (or an empty list) and a message for it in `panel_errors`. Only expected
+failures (`AppError`) are reported that way; anything else is a 500.
 
 ### curriculum and sections (admin catalog management)
 
