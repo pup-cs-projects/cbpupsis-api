@@ -260,7 +260,5 @@ async def complete_sign_in(
 def expiring_pair[T: TokenPair](schema: type[T], pair: TokenPair) -> T:
     """Wrap a pair in a role schema that also states the access token's lifetime."""
     return schema(
-        access_token=pair.access_token,
-        refresh_token=pair.refresh_token,
-        expires_in=settings.access_token_ttl_minutes * 60,
+        **pair.model_dump(), expires_in=settings.access_token_ttl_minutes * 60
     )

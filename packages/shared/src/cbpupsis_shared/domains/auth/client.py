@@ -161,9 +161,14 @@ async def check_session(
     *,
     touch: bool = True,
     allow_password_change: bool = False,
+    always_touch: bool = False,
 ) -> uuid.UUID:
     return await service.check_session(
-        db, claims, touch=touch, allow_password_change=allow_password_change
+        db,
+        claims,
+        touch=touch,
+        allow_password_change=allow_password_change,
+        always_touch=always_touch,
     )
 
 
@@ -173,9 +178,14 @@ async def check_superadmin_session(
     *,
     touch: bool = True,
     allow_password_change: bool = False,
+    always_touch: bool = False,
 ) -> uuid.UUID:
     return await service.check_superadmin_session(
-        db, claims, touch=touch, allow_password_change=allow_password_change
+        db,
+        claims,
+        touch=touch,
+        allow_password_change=allow_password_change,
+        always_touch=always_touch,
     )
 
 

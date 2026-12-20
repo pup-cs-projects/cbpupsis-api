@@ -29,6 +29,19 @@ from cbpupsis_shared.domains.iam.exceptions import (
 )
 
 
+async def _granted(db: AsyncSession, user: CurrentUser) -> set[str]:
+    """The caller's live grants, without re-reading their Superadmin membership.
+
+    A verified session of any other role was refused by ``get_current_user``,
+    earlier in this same request, if the account is a Superadmin. A principal
+    with no session is not evidence of that, so it is looked up.
+    """
+    verified = user.session_id is not None and user.role != "superadmin"
+    return await iam_service.get_effective_permissions(
+        db, user.id, is_superadmin=False if verified else None
+    )
+
+
 def require_permission(
     *required: str,
 ) -> Callable[..., Awaitable[CurrentUser]]:
@@ -58,7 +71,7 @@ def require_permission(
     ) -> CurrentUser:
         if SUPERADMIN_ACTIONS.intersection(required) and user.role != "superadmin":
             raise InsufficientRoleError
-        granted = await iam_service.get_effective_permissions(db, user.id)
+        granted = await _granted(db, user)
         if not set(required).issubset(granted):
             missing = sorted(set(required) - granted)
             raise PermissionDeniedError(missing)
@@ -80,7 +93,7 @@ def require_any_permission(
         user: CurrentUser = Depends(get_current_user),
         db: AsyncSession = Depends(get_db),
     ) -> CurrentUser:
-        granted = await iam_service.get_effective_permissions(db, user.id)
+        granted = await _granted(db, user)
         if user.role != "superadmin":
             granted -= SUPERADMIN_ACTIONS
         if not set(accepted) & granted:

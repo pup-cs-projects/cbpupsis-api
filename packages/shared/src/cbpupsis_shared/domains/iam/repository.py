@@ -34,6 +34,7 @@ from cbpupsis_database.models.iam import (
     Permission,
     Policy,
     PolicyPermission,
+    Role,
     UserGroup,
     UserPolicy,
 )
@@ -327,6 +328,16 @@ def group_members_query(group_names: Collection[str]) -> Select:
         .join(Group, Group.id == UserGroup.group_id)
         .where(Group.name.in_(list(group_names)))
     )
+
+
+def role_ids_query(codes: Collection[str]) -> Select:
+    """Build, without running, the ids of the roles with any of ``codes``.
+
+    SQL::
+
+        SELECT roles.id FROM roles WHERE lower(roles.code) IN (:codes)
+    """
+    return select(Role.id).where(func.lower(Role.code).in_(list(codes)))
 
 
 async def list_group_names_for_users(
