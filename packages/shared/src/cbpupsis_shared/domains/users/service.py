@@ -974,7 +974,13 @@ async def stage_create_emergency_contact(
     address: str | None = None,
     is_primary: bool = False,
 ) -> EmergencyContactRead:
-    """Stage a new emergency contact while maintaining exactly one primary."""
+    """Stage a new emergency contact while maintaining exactly one primary.
+
+    The account row is locked first, so two requests cannot both choose a
+    primary. The old primary is unmarked in its own flush: the database allows
+    one per student at every statement, not only at commit.
+    """
+    await repository.get_user_for_update(db, user_id)
     existing = await repository.list_emergency_contacts(db, user_id)
     has_primary = any(c.is_primary for c in existing)
     make_primary = is_primary or not existing or not has_primary
@@ -982,6 +988,7 @@ async def stage_create_emergency_contact(
         for other in existing:
             if other.is_primary:
                 repository.update_emergency_contact(other, is_primary=False)
+        await db.flush()
     contact = repository.add_emergency_contact(
         db,
         user_id=user_id,
@@ -999,7 +1006,14 @@ async def stage_create_emergency_contact(
 async def stage_update_emergency_contact(
     db: AsyncSession, contact_id: uuid.UUID, **fields: object
 ) -> EmergencyContactRead | None:
-    """Stage changes onto an emergency contact while maintaining one primary."""
+    """Stage changes onto an emergency contact while maintaining one primary.
+
+    Locks and flushes as :func:`stage_create_emergency_contact` does.
+    """
+    contact = await repository.get_emergency_contact(db, contact_id)
+    if contact is None:
+        return None
+    await repository.get_user_for_update(db, contact.user_id)
     contact = await repository.get_emergency_contact(db, contact_id)
     if contact is None:
         return None
@@ -1010,8 +1024,11 @@ async def stage_update_emergency_contact(
             for other in others:
                 if other.is_primary:
                     repository.update_emergency_contact(other, is_primary=False)
+            await db.flush()
         elif contact.is_primary:
             if others:
+                repository.update_emergency_contact(contact, is_primary=False)
+                await db.flush()
                 repository.update_emergency_contact(others[0], is_primary=True)
             else:
                 fields["is_primary"] = True
@@ -1024,6 +1041,10 @@ async def stage_delete_emergency_contact(
     db: AsyncSession, contact_id: uuid.UUID
 ) -> EmergencyContactRead | None:
     """Stage deletion of an emergency contact, promoting a remaining one if needed."""
+    contact = await repository.get_emergency_contact(db, contact_id)
+    if contact is None:
+        return None
+    await repository.get_user_for_update(db, contact.user_id)
     contact = await repository.get_emergency_contact(db, contact_id)
     if contact is None:
         return None

@@ -912,6 +912,8 @@ async def list_emergency_contacts(
         select(EmergencyContact)
         .where(EmergencyContact.user_id == user_id)
         .order_by(EmergencyContact.is_primary.desc(), EmergencyContact.id.asc())
+        # Read again after waiting on the account lock, never from memory.
+        .execution_options(populate_existing=True)
     )
     return list(result.all())
 

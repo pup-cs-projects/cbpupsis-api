@@ -26,6 +26,7 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -315,7 +316,17 @@ class EmergencyContact(UUIDMixin, Base):
         Boolean, default=False, server_default="false"
     )
 
-    __table_args__ = (Index("idx_fk_emergency_contacts_user_id", "user_id"),)
+    __table_args__ = (
+        Index("idx_fk_emergency_contacts_user_id", "user_id"),
+        # One primary contact per student (AC-STU-002.9).
+        Index(
+            "uq_emergency_contacts_primary_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("is_primary"),
+            sqlite_where=text("is_primary"),
+        ),
+    )
 
 
 class UserAvatar(UUIDMixin, TimestampMixin, Base):
