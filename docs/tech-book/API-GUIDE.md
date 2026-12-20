@@ -208,7 +208,8 @@ Configuration lives in `env/<app>/env.<stage>`, one file per app and stage, neve
 committed. `make up env=dev` reads `env/student/env.dev`, `env/faculty/env.dev`,
 and `env/admin/env.dev`; `env=staging` reads the `env.staging` file in each.
 The migrate service and the worker read the admin file, and so does a host-side
-script. `DATABASE_URL`, `DIRECT_DATABASE_URL`, and `JWT_SECRET` must be
+script. `DATABASE_URL`, `DIRECT_DATABASE_URL`, `JWT_SECRET`, and the
+`PII_ENCRYPTION_*` keys ([PII-ENCRYPTION.md](PII-ENCRYPTION.md)) must be
 identical in all three files. `env.example` is the committed shape to copy
 from, and `make up` refuses to start when any file for the chosen env is missing.
 

@@ -934,7 +934,7 @@ class TestAuditAndSecurity:
         assert row is not None
         for raw_col in row:
             assert isinstance(raw_col, str)
-            assert raw_col.startswith("enc:v1:")
+            assert raw_col.startswith("enc:v2:k2:")
             assert "2003-05-14" not in raw_col
             assert "+639123456789" not in raw_col
             assert "juan.personal@gmail.com" not in raw_col

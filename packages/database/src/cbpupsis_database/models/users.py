@@ -10,15 +10,10 @@ Only this domain reads or writes this table; other domains go through
 
 from __future__ import annotations
 
-import base64
 import enum
-import hashlib
-import secrets
 import uuid
 from datetime import date, datetime
-from typing import Any
 
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from sqlalchemy import (
     Boolean,
     DateTime,
@@ -30,76 +25,12 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
-    TypeDecorator,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from cbpupsis_core.config import settings
 from cbpupsis_database.base import Base, SoftDeleteMixin, TimestampMixin, UUIDMixin
-
-_PII_PREFIX = "enc:v1:"
-_PII_AAD = b"cbpupsis-pii-v1"
-
-
-def _pii_key() -> bytes:
-    """Return a 256-bit (32-byte) AES key derived from the application secret."""
-    secret = settings.jwt_secret.get_secret_value()
-    return hashlib.sha256(f"cbpupsis:pii-at-rest:v1:{secret}".encode()).digest()
-
-
-def encrypt_pii(plaintext: str) -> str:
-    """Encrypt ``plaintext`` with AES-256-GCM and return a tagged envelope."""
-    nonce = secrets.token_bytes(12)
-    ciphertext = AESGCM(_pii_key()).encrypt(nonce, plaintext.encode("utf-8"), _PII_AAD)
-    encoded = base64.urlsafe_b64encode(nonce + ciphertext).decode("ascii")
-    return f"{_PII_PREFIX}{encoded}"
-
-
-def decrypt_pii(envelope: str) -> str:
-    """Decrypt an AES-256-GCM envelope; pass legacy plaintext through."""
-    if not envelope.startswith(_PII_PREFIX):
-        return envelope
-    raw = base64.urlsafe_b64decode(envelope[len(_PII_PREFIX) :])
-    return AESGCM(_pii_key()).decrypt(raw[:12], raw[12:], _PII_AAD).decode("utf-8")
-
-
-class EncryptedString(TypeDecorator[str]):
-    """Transparent AES-256-GCM encryption at rest for string contact fields."""
-
-    impl = Text
-    cache_ok = True
-
-    def process_bind_param(self, value: str | None, dialect: Any) -> str | None:
-        if value is None:
-            return None
-        return encrypt_pii(value)
-
-    def process_result_value(self, value: str | None, dialect: Any) -> str | None:
-        if value is None:
-            return None
-        return decrypt_pii(value)
-
-
-class EncryptedDate(TypeDecorator[date]):
-    """Transparent AES-256-GCM encryption at rest for ``birthdate``."""
-
-    impl = Text
-    cache_ok = True
-
-    def process_bind_param(self, value: date | str | None, dialect: Any) -> str | None:
-        if value is None:
-            return None
-        iso = value.isoformat() if isinstance(value, date) else str(value)
-        return encrypt_pii(iso)
-
-    def process_result_value(
-        self, value: date | str | None, dialect: Any
-    ) -> date | None:
-        if value is None or isinstance(value, date):
-            return value
-        return date.fromisoformat(decrypt_pii(value))
-
+from cbpupsis_database.pii import EncryptedDate, EncryptedString
 
 EMAIL_MAX_LENGTH = 320
 FULL_NAME_MAX_LENGTH = 255
